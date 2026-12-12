@@ -1,0 +1,679 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "dice_game:block/reforge_table_body",
+    "body": "dice_game:block/reforge_table_body",
+    "top": "dice_game:block/reforge_table_top",
+    "hammer": "dice_game:block/reforge_table_hammer",
+    "chips": "dice_game:block/reforge_table_chips"
+  },
+  "elements": [
+    {
+      "name": "anvil_base",
+      "from": [
+        2,
+        0.0,
+        2
+      ],
+      "to": [
+        14,
+        3.5,
+        14
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#body"
+        },
+        "up": {
+          "uv": [
+            3,
+            2,
+            13,
+            14
+          ],
+          "texture": "#top"
+        },
+        "north": {
+          "uv": [
+            0,
+            12,
+            16,
+            16
+          ],
+          "texture": "#body"
+        },
+        "south": {
+          "uv": [
+            0,
+            12,
+            16,
+            16
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            0,
+            12,
+            16,
+            16
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            0,
+            12,
+            16,
+            16
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "anvil_step",
+      "from": [
+        4,
+        3.5,
+        3
+      ],
+      "to": [
+        12,
+        4.5,
+        13
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            4,
+            3,
+            12,
+            13
+          ],
+          "texture": "#body"
+        },
+        "up": {
+          "uv": [
+            4,
+            3,
+            12,
+            13
+          ],
+          "texture": "#top"
+        },
+        "north": {
+          "uv": [
+            0,
+            14,
+            16,
+            16
+          ],
+          "texture": "#body"
+        },
+        "south": {
+          "uv": [
+            0,
+            14,
+            16,
+            16
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            0,
+            14,
+            16,
+            16
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            0,
+            14,
+            16,
+            16
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "anvil_waist",
+      "from": [
+        6,
+        4.5,
+        4
+      ],
+      "to": [
+        10,
+        8.8,
+        12
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            6,
+            4,
+            10,
+            12
+          ],
+          "texture": "#body"
+        },
+        "up": {
+          "uv": [
+            6,
+            4,
+            10,
+            12
+          ],
+          "texture": "#body"
+        },
+        "north": {
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ],
+          "texture": "#body"
+        },
+        "south": {
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "anvil_head",
+      "from": [
+        3,
+        8.8,
+        0
+      ],
+      "to": [
+        13,
+        14.0,
+        16
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            3,
+            0,
+            13,
+            16
+          ],
+          "texture": "#top"
+        },
+        "down": {
+          "uv": [
+            0,
+            10,
+            16,
+            16
+          ],
+          "texture": "#body"
+        },
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            5
+          ],
+          "texture": "#body"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            5
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            5
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "hammer_handle",
+      "from": [
+        7.8,
+        14.0,
+        7.6
+      ],
+      "to": [
+        9.0,
+        15.1,
+        14.8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            8,
+            0,
+            16,
+            16
+          ],
+          "texture": "#hammer"
+        },
+        "south": {
+          "uv": [
+            8,
+            0,
+            16,
+            16
+          ],
+          "texture": "#hammer"
+        },
+        "west": {
+          "uv": [
+            8,
+            0,
+            16,
+            16
+          ],
+          "texture": "#hammer"
+        },
+        "east": {
+          "uv": [
+            8,
+            0,
+            16,
+            16
+          ],
+          "texture": "#hammer"
+        },
+        "up": {
+          "uv": [
+            8,
+            0,
+            16,
+            16
+          ],
+          "texture": "#hammer"
+        },
+        "down": {
+          "uv": [
+            8,
+            0,
+            16,
+            16
+          ],
+          "texture": "#hammer"
+        }
+      },
+      "rotation": {
+        "origin": [
+          8.4,
+          14.5,
+          9.6
+        ],
+        "axis": "y",
+        "angle": -22.5
+      }
+    },
+    {
+      "name": "hammer_head",
+      "from": [
+        6.0,
+        14.0,
+        6.2
+      ],
+      "to": [
+        10.8,
+        16.0,
+        8.6
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            8,
+            16
+          ],
+          "texture": "#hammer"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            8,
+            16
+          ],
+          "texture": "#hammer"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            8,
+            16
+          ],
+          "texture": "#hammer"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            8,
+            16
+          ],
+          "texture": "#hammer"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            8,
+            16
+          ],
+          "texture": "#hammer"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            8,
+            16
+          ],
+          "texture": "#hammer"
+        }
+      },
+      "rotation": {
+        "origin": [
+          8.4,
+          14.5,
+          9.6
+        ],
+        "axis": "y",
+        "angle": -22.5
+      }
+    },
+    {
+      "name": "chip_red",
+      "from": [
+        4.1,
+        14.0,
+        1.4
+      ],
+      "to": [
+        6.9,
+        14.5,
+        4.2
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            0,
+            0,
+            6,
+            6
+          ],
+          "texture": "#chips"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            6,
+            6
+          ],
+          "texture": "#chips"
+        },
+        "north": {
+          "uv": [
+            0,
+            7,
+            6,
+            9
+          ],
+          "texture": "#chips"
+        },
+        "south": {
+          "uv": [
+            0,
+            7,
+            6,
+            9
+          ],
+          "texture": "#chips"
+        },
+        "west": {
+          "uv": [
+            0,
+            7,
+            6,
+            9
+          ],
+          "texture": "#chips"
+        },
+        "east": {
+          "uv": [
+            0,
+            7,
+            6,
+            9
+          ],
+          "texture": "#chips"
+        }
+      },
+      "rotation": {
+        "origin": [
+          5.5,
+          14.0,
+          2.8
+        ],
+        "axis": "y",
+        "angle": 22.5
+      }
+    },
+    {
+      "name": "chip_purple",
+      "from": [
+        8.6,
+        14.0,
+        2.2
+      ],
+      "to": [
+        11.4,
+        14.5,
+        5.0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            8,
+            0,
+            14,
+            6
+          ],
+          "texture": "#chips"
+        },
+        "down": {
+          "uv": [
+            8,
+            0,
+            14,
+            6
+          ],
+          "texture": "#chips"
+        },
+        "north": {
+          "uv": [
+            8,
+            7,
+            14,
+            9
+          ],
+          "texture": "#chips"
+        },
+        "south": {
+          "uv": [
+            8,
+            7,
+            14,
+            9
+          ],
+          "texture": "#chips"
+        },
+        "west": {
+          "uv": [
+            8,
+            7,
+            14,
+            9
+          ],
+          "texture": "#chips"
+        },
+        "east": {
+          "uv": [
+            8,
+            7,
+            14,
+            9
+          ],
+          "texture": "#chips"
+        }
+      },
+      "rotation": {
+        "origin": [
+          10.0,
+          14.0,
+          3.6
+        ],
+        "axis": "y",
+        "angle": -22.5
+      }
+    },
+    {
+      "name": "chip_green",
+      "from": [
+        4.3,
+        14.0,
+        10.6
+      ],
+      "to": [
+        7.1,
+        14.5,
+        13.4
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            0,
+            9,
+            6,
+            15
+          ],
+          "texture": "#chips"
+        },
+        "down": {
+          "uv": [
+            0,
+            9,
+            6,
+            15
+          ],
+          "texture": "#chips"
+        },
+        "north": {
+          "uv": [
+            8,
+            10,
+            14,
+            12
+          ],
+          "texture": "#chips"
+        },
+        "south": {
+          "uv": [
+            8,
+            10,
+            14,
+            12
+          ],
+          "texture": "#chips"
+        },
+        "west": {
+          "uv": [
+            8,
+            10,
+            14,
+            12
+          ],
+          "texture": "#chips"
+        },
+        "east": {
+          "uv": [
+            8,
+            10,
+            14,
+            12
+          ],
+          "texture": "#chips"
+        }
+      },
+      "rotation": {
+        "origin": [
+          5.7,
+          14.0,
+          12.0
+        ],
+        "axis": "y",
+        "angle": 45
+      }
+    }
+  ]
+}

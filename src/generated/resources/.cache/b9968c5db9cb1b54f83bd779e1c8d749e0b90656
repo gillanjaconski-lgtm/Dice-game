@@ -1,0 +1,27 @@
+// 1.21.1	2026-11-15T22:42:09.8185799	Tags for minecraft:item mod id dice_game
+ea624acd2c4d013a09e2dc78d16aca165189a9fd data/dice_game/tags/item/cards.json
+84be9b754abe006f9cf2ec8f6dafcae5c69fef2a data/dice_game/tags/item/cards/attack.json
+a475ee1656a6aa90a05563efb130949fa6e2ba62 data/dice_game/tags/item/cards/buff.json
+32e191163fceb20d43f78affca982b1b16a7d33e data/dice_game/tags/item/cards/combat.json
+08d3a16b6c9341d103e1894a217e2d46176c2241 data/dice_game/tags/item/cards/damage.json
+f9a5bf062fe42f165c07633188ae906cbb5b22ce data/dice_game/tags/item/cards/defense.json
+02037eb88d36268e60cb141b3d60542d745775f2 data/dice_game/tags/item/cards/effect.json
+eac21659d0003724dbdfee54e8170f1500b7088f data/dice_game/tags/item/cards/food.json
+35574c90d57eb918a6f49281d62c56d6c4d24199 data/dice_game/tags/item/cards/utility.json
+c42ceeba38205ff398f6d46925b43d872a90800a data/dice_game/tags/item/chips.json
+c9620eaad0814950cd6e869e6ba52ffea8d7993a data/dice_game/tags/item/chips/block.json
+30c27a899198e362f0dd4ae50d3bff38e9ac020e data/dice_game/tags/item/chips/bounty.json
+50d7452f0bdb8016dc007775efcc6593e480cb9f data/dice_game/tags/item/chips/general.json
+acaae14592c874c2af750626683b4e2f99de5f73 data/dice_game/tags/item/chips/heal.json
+abce7cea74a68952c1d2c8a23114f608d8130592 data/dice_game/tags/item/chips/mark.json
+4ac19cae6a778c5261535b91c1aa2fb4657af405 data/dice_game/tags/item/chips/tech.json
+61ea9ccb55c4a85ad2d941faeb2e9ad3e26ea275 data/dice_game/tags/item/effect_cards.json
+61a928094694fac5104a3cc3c6c6668ae94398aa data/dice_game/tags/item/events.json
+e1f30f72ef68e1fe337d7232866ffcbe8a6e8605 data/dice_game/tags/item/events/bad.json
+f7f436c6aafcabb2f7d59d4127b8aeaa72b95514 data/dice_game/tags/item/events/good.json
+79e044afb0f49636d5be8133382b6b83dc440a00 data/dice_game/tags/item/role_cards.json
+54af95dc5aff60f7c36b132cd08b7ec51e7efba1 data/dice_game/tags/item/role_cards/dps.json
+f99036dcdd8e6903367742a064c1dd928f5de5ed data/dice_game/tags/item/role_cards/money.json
+803dafcb8b1689cefec31a5faa03ca75e0cc78e5 data/dice_game/tags/item/role_cards/sub.json
+0648548b1aaee49b6a6a456d98ff395313494749 data/dice_game/tags/item/role_cards/util.json
+105dab882bac04a5f65f121570d1e2d42fe8e101 data/dice_game/tags/item/tiles.json

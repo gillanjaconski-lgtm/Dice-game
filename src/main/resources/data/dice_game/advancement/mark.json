@@ -1,0 +1,22 @@
+{
+  "parent": "dice_game:root",
+  "display": {
+    "icon": {
+      "id": "dice_game:chip_mark_danger"
+    },
+    "title": {
+      "translate": "advancements.dice_game.mark.title"
+    },
+    "description": {
+      "translate": "advancements.dice_game.mark.description"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "mark": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

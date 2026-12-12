@@ -1,0 +1,22 @@
+{
+  "parent": "dice_game:root",
+  "display": {
+    "icon": {
+      "id": "minecraft:diamond_sword"
+    },
+    "title": {
+      "translate": "advancements.dice_game.knockback.title"
+    },
+    "description": {
+      "translate": "advancements.dice_game.knockback.description"
+    },
+    "frame": "goal",
+    "show_toast": false,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "kill": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

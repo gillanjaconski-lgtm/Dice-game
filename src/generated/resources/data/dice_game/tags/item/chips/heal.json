@@ -1,0 +1,13 @@
+{
+  "values": [
+    "dice_game:chip_heal_tonic_nine",
+    "dice_game:chip_heal_tonic_ten",
+    "dice_game:chip_heal_stance",
+    "dice_game:chip_heal_soup",
+    "dice_game:chip_heal_bandage",
+    "dice_game:chip_heal_medkit",
+    "dice_game:chip_heal_capsule",
+    "dice_game:chip_heal_candy",
+    "dice_game:chip_heal_handshake"
+  ]
+}

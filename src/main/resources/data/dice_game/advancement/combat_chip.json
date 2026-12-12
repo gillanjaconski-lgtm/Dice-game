@@ -1,0 +1,29 @@
+{
+  "parent": "dice_game:root",
+  "display": {
+    "icon": {
+      "id": "dice_game:chip_gen_knuckle4"
+    },
+    "title": {
+      "translate": "advancements.dice_game.combat_chip.title"
+    },
+    "description": {
+      "translate": "advancements.dice_game.combat_chip.description"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "chip": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "#dice_game:chips"
+          }
+        ]
+      }
+    }
+  }
+}

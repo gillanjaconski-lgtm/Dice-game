@@ -1,0 +1,12 @@
+{
+  "values": [
+    "#dice_game:weapons/sword",
+    "#dice_game:weapons/axe",
+    "#dice_game:weapons/mace",
+    "#dice_game:weapons/trident",
+    {
+      "id": "#c:tools/melee_weapon",
+      "required": false
+    }
+  ]
+}

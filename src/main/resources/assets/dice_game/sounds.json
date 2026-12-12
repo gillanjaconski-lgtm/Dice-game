@@ -1,0 +1,254 @@
+{
+  "arena_intro": {
+    "sounds": [
+      {
+        "name": "dice_game:arena/intro",
+        "stream": false
+      }
+    ]
+  },
+  "arena_ready": {
+    "sounds": [
+      {
+        "name": "dice_game:arena/ready",
+        "stream": false
+      }
+    ]
+  },
+  "arena_knockback": {
+    "sounds": [
+      {
+        "name": "dice_game:arena/knockback",
+        "stream": false
+      }
+    ]
+  },
+  "arena_card_use": {
+    "sounds": [
+      {
+        "name": "dice_game:arena/card_use",
+        "stream": false
+      }
+    ]
+  },
+  "arena_result": {
+    "sounds": [
+      {
+        "name": "dice_game:arena/result_notice",
+        "stream": false
+      }
+    ]
+  },
+  "arena_victory": {
+    "sounds": [
+      {
+        "name": "dice_game:arena/victory",
+        "stream": false
+      }
+    ]
+  },
+  "arena_bgm": {
+    "sounds": [
+      {
+        "name": "dice_game:arena/bgm",
+        "stream": true
+      }
+    ]
+  },
+  "arena_dodge": {
+    "sounds": [
+      {
+        "name": "dice_game:arena/dodge",
+        "stream": false
+      }
+    ]
+  },
+  "dice_throw": {
+    "sounds": [
+      {
+        "name": "dice_game:arena/dice_throw",
+        "stream": false
+      }
+    ]
+  },
+  "dice_result": {
+    "sounds": [
+      {
+        "name": "dice_game:arena/dice_result",
+        "stream": false
+      }
+    ]
+  },
+  "coin_cost": {
+    "sounds": [
+      {
+        "name": "dice_game:ui/coin_cost",
+        "stream": false
+      }
+    ]
+  },
+  "ui_event_in": {
+    "sounds": [
+      {
+        "name": "dice_game:ui/ui_event_in",
+        "stream": false
+      }
+    ]
+  },
+  "tile_teleport": {
+    "sounds": [
+      {
+        "name": "dice_game:tile/teleport",
+        "stream": false
+      }
+    ]
+  },
+  "card_brick": {
+    "sounds": [
+      {
+        "name": "dice_game:card/brick",
+        "stream": false
+      }
+    ]
+  },
+  "card_laser": {
+    "sounds": [
+      {
+        "name": "dice_game:card/laser",
+        "stream": false
+      }
+    ]
+  },
+  "card_guide": {
+    "sounds": [
+      {
+        "name": "dice_game:card/guide",
+        "stream": false
+      }
+    ]
+  },
+  "card_roadblock": {
+    "sounds": [
+      {
+        "name": "dice_game:card/roadblock",
+        "stream": false
+      }
+    ]
+  },
+  "card_deterrence": {
+    "sounds": [
+      {
+        "name": "dice_game:card/deterrence",
+        "stream": false
+      }
+    ]
+  },
+  "tile_assault": {
+    "sounds": [
+      {
+        "name": "dice_game:tile/assault",
+        "stream": false
+      }
+    ]
+  },
+  "arena_bgm_night": {
+    "sounds": [
+      {
+        "name": "dice_game:arena/bgm_night",
+        "stream": true
+      }
+    ]
+  },
+  "arena_bgm_end": {
+    "sounds": [
+      {
+        "name": "dice_game:arena/bgm_end",
+        "stream": true
+      }
+    ]
+  },
+  "arena_bgm_snow": {
+    "sounds": [
+      {
+        "name": "dice_game:arena/bgm_snow",
+        "stream": true
+      }
+    ]
+  },
+  "arena_bgm_nether": {
+    "sounds": [
+      {
+        "name": "dice_game:arena/bgm_nether",
+        "stream": true
+      }
+    ]
+  },
+  "coin_gain": {
+    "sounds": [
+      {
+        "name": "dice_game:ui/coin_gain",
+        "stream": false
+      }
+    ]
+  },
+  "coin_spend": {
+    "sounds": [
+      {
+        "name": "dice_game:ui/coin_spend",
+        "stream": false
+      }
+    ]
+  },
+  "card_railgun": {
+    "sounds": [
+      {
+        "name": "dice_game:card/railgun",
+        "stream": false
+      }
+    ]
+  },
+  "tile_coin": {
+    "sounds": [
+      {
+        "name": "dice_game:tile/coin",
+        "stream": false
+      }
+    ]
+  },
+  "skill_ready": {
+    "category": "player",
+    "subtitle": "subtitles.dice_game.skill_ready",
+    "sounds": [
+      {
+        "name": "dice_game:skill/ready",
+        "stream": false
+      }
+    ]
+  },
+  "mount_engine": {
+    "category": "neutral",
+    "subtitle": "subtitles.dice_game.mount_engine",
+    "sounds": [
+      {
+        "name": "dice_game:mount/copper_engine",
+        "stream": false
+      }
+    ]
+  },
+  "ui_card_flip": {
+    "sounds": [
+      {
+        "name": "dice_game:ui/card_flip",
+        "stream": false
+      }
+    ]
+  },
+  "ui_chip_flip": {
+    "sounds": [
+      {
+        "name": "dice_game:ui/chip_flip",
+        "stream": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,516 @@
+{
+  "gui_light": "front",
+  "display": {
+    "gui": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        2,
+        0
+      ],
+      "scale": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        1
+      ],
+      "scale": [
+        0.55,
+        0.55,
+        0.55
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        1
+      ],
+      "scale": [
+        0.55,
+        0.55,
+        0.55
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        -90,
+        25
+      ],
+      "translation": [
+        1.13,
+        3.2,
+        1.13
+      ],
+      "scale": [
+        0.68,
+        0.68,
+        0.68
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        90,
+        -25
+      ],
+      "translation": [
+        1.13,
+        3.2,
+        1.13
+      ],
+      "scale": [
+        0.68,
+        0.68,
+        0.68
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "head": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "translation": [
+        0,
+        13,
+        7
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    }
+  },
+  "textures": {
+    "particle": "dice_game:item/role/base/role_21",
+    "base": "dice_game:item/role/base/role_21",
+    "icon": "dice_game:item/role/icon/role_21"
+  },
+  "elements": [
+    {
+      "name": "base",
+      "from": [
+        2.25,
+        0,
+        7.5
+      ],
+      "to": [
+        13.75,
+        16,
+        8.5
+      ],
+      "shade": true,
+      "faces": {
+        "south": {
+          "uv": [
+            2,
+            0,
+            13.5,
+            16
+          ],
+          "texture": "#base"
+        },
+        "north": {
+          "uv": [
+            13.5,
+            0,
+            2,
+            16
+          ],
+          "texture": "#base"
+        }
+      }
+    },
+    {
+      "name": "base_side_up_0",
+      "from": [
+        2.75,
+        16.0,
+        7.5
+      ],
+      "to": [
+        13.25,
+        16.0,
+        8.5
+      ],
+      "shade": true,
+      "faces": {
+        "up": {
+          "uv": [
+            2.53,
+            0.03,
+            12.97,
+            0.47
+          ],
+          "texture": "#base"
+        }
+      }
+    },
+    {
+      "name": "base_side_up_1",
+      "from": [
+        2.25,
+        15.5,
+        7.5
+      ],
+      "to": [
+        2.75,
+        15.5,
+        8.5
+      ],
+      "shade": true,
+      "faces": {
+        "up": {
+          "uv": [
+            2.03,
+            0.53,
+            2.47,
+            0.97
+          ],
+          "texture": "#base"
+        }
+      }
+    },
+    {
+      "name": "base_side_up_2",
+      "from": [
+        13.25,
+        15.5,
+        7.5
+      ],
+      "to": [
+        13.75,
+        15.5,
+        8.5
+      ],
+      "shade": true,
+      "faces": {
+        "up": {
+          "uv": [
+            13.03,
+            0.53,
+            13.47,
+            0.97
+          ],
+          "texture": "#base"
+        }
+      }
+    },
+    {
+      "name": "base_side_down_0",
+      "from": [
+        2.25,
+        0.5,
+        7.5
+      ],
+      "to": [
+        2.75,
+        0.5,
+        8.5
+      ],
+      "shade": true,
+      "faces": {
+        "down": {
+          "uv": [
+            2.03,
+            15.03,
+            2.47,
+            15.47
+          ],
+          "texture": "#base"
+        }
+      }
+    },
+    {
+      "name": "base_side_down_1",
+      "from": [
+        13.25,
+        0.5,
+        7.5
+      ],
+      "to": [
+        13.75,
+        0.5,
+        8.5
+      ],
+      "shade": true,
+      "faces": {
+        "down": {
+          "uv": [
+            13.03,
+            15.03,
+            13.47,
+            15.47
+          ],
+          "texture": "#base"
+        }
+      }
+    },
+    {
+      "name": "base_side_down_2",
+      "from": [
+        2.75,
+        0.0,
+        7.5
+      ],
+      "to": [
+        13.25,
+        0.0,
+        8.5
+      ],
+      "shade": true,
+      "faces": {
+        "down": {
+          "uv": [
+            2.53,
+            15.53,
+            12.97,
+            15.97
+          ],
+          "texture": "#base"
+        }
+      }
+    },
+    {
+      "name": "base_side_west_0",
+      "from": [
+        2.25,
+        0.5,
+        7.5
+      ],
+      "to": [
+        2.25,
+        15.5,
+        8.5
+      ],
+      "shade": true,
+      "faces": {
+        "west": {
+          "uv": [
+            2.03,
+            0.53,
+            2.47,
+            15.47
+          ],
+          "texture": "#base"
+        }
+      }
+    },
+    {
+      "name": "base_side_west_1",
+      "from": [
+        2.75,
+        15.5,
+        7.5
+      ],
+      "to": [
+        2.75,
+        16.0,
+        8.5
+      ],
+      "shade": true,
+      "faces": {
+        "west": {
+          "uv": [
+            2.53,
+            0.03,
+            2.97,
+            0.47
+          ],
+          "texture": "#base"
+        }
+      }
+    },
+    {
+      "name": "base_side_west_2",
+      "from": [
+        2.75,
+        0.0,
+        7.5
+      ],
+      "to": [
+        2.75,
+        0.5,
+        8.5
+      ],
+      "shade": true,
+      "faces": {
+        "west": {
+          "uv": [
+            2.53,
+            15.53,
+            2.97,
+            15.97
+          ],
+          "texture": "#base"
+        }
+      }
+    },
+    {
+      "name": "base_side_east_0",
+      "from": [
+        13.25,
+        15.5,
+        7.5
+      ],
+      "to": [
+        13.25,
+        16.0,
+        8.5
+      ],
+      "shade": true,
+      "faces": {
+        "east": {
+          "uv": [
+            12.53,
+            0.03,
+            12.97,
+            0.47
+          ],
+          "texture": "#base"
+        }
+      }
+    },
+    {
+      "name": "base_side_east_1",
+      "from": [
+        13.25,
+        0.0,
+        7.5
+      ],
+      "to": [
+        13.25,
+        0.5,
+        8.5
+      ],
+      "shade": true,
+      "faces": {
+        "east": {
+          "uv": [
+            12.53,
+            15.53,
+            12.97,
+            15.97
+          ],
+          "texture": "#base"
+        }
+      }
+    },
+    {
+      "name": "base_side_east_2",
+      "from": [
+        13.75,
+        0.5,
+        7.5
+      ],
+      "to": [
+        13.75,
+        15.5,
+        8.5
+      ],
+      "shade": true,
+      "faces": {
+        "east": {
+          "uv": [
+            13.03,
+            0.53,
+            13.47,
+            15.47
+          ],
+          "texture": "#base"
+        }
+      }
+    },
+    {
+      "name": "icon",
+      "from": [
+        3.25,
+        3.25,
+        7.48
+      ],
+      "to": [
+        12.75,
+        12.75,
+        8.52
+      ],
+      "shade": true,
+      "faces": {
+        "south": {
+          "uv": [
+            2.5,
+            2.5,
+            13.5,
+            13.5
+          ],
+          "texture": "#icon"
+        },
+        "north": {
+          "uv": [
+            13.5,
+            2.5,
+            2.5,
+            13.5
+          ],
+          "texture": "#icon"
+        }
+      }
+    }
+  ]
+}

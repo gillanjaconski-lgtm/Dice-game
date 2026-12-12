@@ -1,0 +1,7 @@
+{
+  "values": [
+    "#dice_game:weapons/melee",
+    "#dice_game:weapons/bow",
+    "#dice_game:weapons/crossbow"
+  ]
+}

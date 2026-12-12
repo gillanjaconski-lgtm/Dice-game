@@ -1,0 +1,39 @@
+# 骰子游戏 / Dice Game —— 许可 (License Notice)
+
+**★ 2026-11-21 起：本项目**整体**采用 MIT License（全文见下方）。此前「源码 MIT / 素材 All Rights Reserved」的分割已废止。**
+
+**简体中文：**
+
+- 本项目的**全部内容**——包括 Java 源代码、构建脚本、`src/main/resources` 下的数据与配置、**美术素材**（纹理、模型、字体等 `.png` / `.json` 图形资源）以及**音频文件**（`.ogg` 等）——均采用 **MIT License**。
+- 其中仍包含**第三方素材**（来自 freesound.org 的 CC0 / CC BY 音频、飞车奇匠 Automobility 的 MIT 音频、Kenney 的 CC0 素材包等）。这些素材按**其来源许可**使用（MIT / CC0 与之相容；CC BY 要求署名），署名与许可信息见 `THIRD_PARTY_LICENSES.md`（随 jar 分发的副本为 `META-INF/THIRD_PARTY_LICENSES.md`），CC BY / Attribution 类素材按许可要求完整署名。
+- 本项目**运行时联动/依赖的第三方模组**（Create、车万女仆等）各自遵循其**自身许可**，详见 `THIRD_PARTY_LICENSES.md`。
+
+**English:**
+
+- **Everything in this project** — Java source code, build scripts, data/config files under `src/main/resources`, **art assets** (textures, models, fonts and other `.png` / `.json` graphic resources) and **audio files** (`.ogg`, etc.) — is licensed under the **MIT License**.
+- **Third-party assets** included here (CC0 / CC BY audio from freesound.org, MIT audio from Automobility, CC0 asset packs by Kenney, etc.) remain under **their source licenses** (MIT / CC0 are compatible; CC BY requires attribution). Attribution and license details are listed in `THIRD_PARTY_LICENSES.md` (the copy bundled in the jar is `META-INF/THIRD_PARTY_LICENSES.md`). CC BY / Attribution items are credited in full as required by their licenses.
+- **Third-party mods** that this project interacts with or depends on at runtime (Create, Touhou Little Maid, etc.) remain under **their own licenses**; see `THIRD_PARTY_LICENSES.md`.
+
+---
+
+MIT License
+
+Copyright (c) 2026 The Dice Game Project Authors (骰子游戏 / Dice Game 项目作者)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -1,0 +1,19 @@
+{
+  "values": [
+    "dice_game:chip_block_furnace",
+    "dice_game:chip_block_shoes",
+    "dice_game:chip_block_elytra",
+    "dice_game:chip_block_totem",
+    "dice_game:chip_block_undying",
+    "dice_game:chip_block_bench",
+    "dice_game:chip_block_tool",
+    {
+      "id": "dice_game:chip_create_crank",
+      "required": false
+    },
+    {
+      "id": "dice_game:chip_create_maid",
+      "required": false
+    }
+  ]
+}

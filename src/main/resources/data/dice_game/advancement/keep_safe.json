@@ -1,0 +1,25 @@
+{
+  "parent": "dice_game:coin_loss",
+  "display": {
+    "icon": {
+      "id": "minecraft:iron_sword"
+    },
+    "title": {
+      "translate": "advancements.dice_game.keep_safe.title"
+    },
+    "description": {
+      "translate": "advancements.dice_game.keep_safe.description"
+    },
+    "frame": "challenge",
+    "show_toast": false,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "pvp": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

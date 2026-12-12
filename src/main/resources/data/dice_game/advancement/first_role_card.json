@@ -1,0 +1,29 @@
+{
+  "parent": "dice_game:root",
+  "display": {
+    "icon": {
+      "id": "dice_game:role_01"
+    },
+    "title": {
+      "translate": "advancements.dice_game.first_role_card.title"
+    },
+    "description": {
+      "translate": "advancements.dice_game.first_role_card.description"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "card": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "#dice_game:role_cards"
+          }
+        ]
+      }
+    }
+  }
+}

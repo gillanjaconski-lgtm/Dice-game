@@ -1,0 +1,16 @@
+{
+  "sources": [
+    {
+      "type": "single",
+      "resource": "minecraft:gui/sprites/hud/heart/container"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:gui/sprites/hud/heart/full"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:gui/sprites/hud/heart/withered_full"
+    }
+  ]
+}

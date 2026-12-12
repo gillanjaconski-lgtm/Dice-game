@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "dice_game:item/material/atmosphere_breath"
+  }
+}

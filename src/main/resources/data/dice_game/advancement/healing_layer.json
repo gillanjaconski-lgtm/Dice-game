@@ -1,0 +1,22 @@
+{
+  "parent": "dice_game:combat_chip",
+  "display": {
+    "icon": {
+      "id": "dice_game:chip_heal_bandage"
+    },
+    "title": {
+      "translate": "advancements.dice_game.healing_layer.title"
+    },
+    "description": {
+      "translate": "advancements.dice_game.healing_layer.description"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "heal": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

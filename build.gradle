@@ -1,0 +1,77 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+    id 'idea'
+}
+
+tasks.named('wrapper', Wrapper).configure {
+    distributionType = Wrapper.DistributionType.BIN
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = mod_id
+}
+
+// 1.21.1 需要 Java 21
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = project.neo_version
+
+    runs {
+        client {
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        server {
+            server()
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        data {
+            data()
+            programArguments.addAll '--mod', project.mod_id, '--all',
+                    '--output', file('src/generated/resources/').getAbsolutePath(),
+                    '--existing', file('src/main/resources/').getAbsolutePath()
+        }
+
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            logLevel = org.slf4j.event.Level.DEBUG
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+sourceSets.main.resources.srcDir 'src/generated/resources'
+sourceSets.main.resources.exclude '.cache/**' // datagen state is never a runtime resource
+
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
+}
+
+dependencies {
+    // 可选软依赖 GeckoLib 4：仅编译期 compileOnly（优先 libs/，回退测试实例 mods/），绝不打进发布包
+    def findGeckoJar = { File dir ->
+        if (!dir.isDirectory()) return null
+        def matches = dir.listFiles()?.findAll { File f ->
+            f.isFile() && f.name.startsWith('geckolib-') && f.name.endsWith('.jar') && !f.name.contains('sources')
+        } ?: []
+        matches.sort { File a, File b -> b.name <=> a.name }
+        return matches.isEmpty() ? null : matches[0]
+    }
+    def geckoJar = findGeckoJar(file('libs')) ?: findGeckoJar(file('D:/我的世界PCL2/.minecraft/versions/星光派对测试版/mods'))
+    if (geckoJar != null) {
+        compileOnly files(geckoJar)
+    }
+}

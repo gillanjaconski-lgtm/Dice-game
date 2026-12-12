@@ -1,0 +1,1300 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "dice_game:block/synthesis_house_leaves",
+    "leaves": "dice_game:block/synthesis_house_leaves",
+    "house": "dice_game:block/synthesis_house_house",
+    "trunk": "dice_game:block/synthesis_house_trunk",
+    "bridge": "dice_game:block/synthesis_house_bridge"
+  },
+  "elements": [
+    {
+      "name": "treehouse_body",
+      "from": [
+        0.6,
+        0.0,
+        5.2
+      ],
+      "to": [
+        9.0,
+        9.2,
+        14.2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            8,
+            16,
+            16
+          ],
+          "texture": "#house"
+        },
+        "south": {
+          "uv": [
+            0,
+            8,
+            16,
+            14
+          ],
+          "texture": "#house"
+        },
+        "west": {
+          "uv": [
+            0,
+            8,
+            16,
+            14
+          ],
+          "texture": "#house"
+        },
+        "east": {
+          "uv": [
+            0,
+            8,
+            16,
+            14
+          ],
+          "texture": "#house"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            8
+          ],
+          "texture": "#house"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#trunk"
+        }
+      }
+    },
+    {
+      "name": "pink_roof_lower",
+      "from": [
+        0.2,
+        9.0,
+        4.7
+      ],
+      "to": [
+        9.6,
+        11.2,
+        14.6
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            8
+          ],
+          "texture": "#house"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            8
+          ],
+          "texture": "#house"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            8
+          ],
+          "texture": "#house"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            8
+          ],
+          "texture": "#house"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            8
+          ],
+          "texture": "#house"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            8
+          ],
+          "texture": "#house"
+        }
+      }
+    },
+    {
+      "name": "pink_roof_upper",
+      "from": [
+        1.4,
+        11.2,
+        5.9
+      ],
+      "to": [
+        8.4,
+        12.8,
+        13.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            7
+          ],
+          "texture": "#house"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            7
+          ],
+          "texture": "#house"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            7
+          ],
+          "texture": "#house"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            7
+          ],
+          "texture": "#house"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            7
+          ],
+          "texture": "#house"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            7
+          ],
+          "texture": "#house"
+        }
+      }
+    },
+    {
+      "name": "gable_ear_left",
+      "from": [
+        1.1,
+        9.2,
+        4.6
+      ],
+      "to": [
+        3.3,
+        11.0,
+        5.8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            8,
+            5,
+            11
+          ],
+          "texture": "#house"
+        },
+        "south": {
+          "uv": [
+            1,
+            8,
+            5,
+            11
+          ],
+          "texture": "#house"
+        },
+        "west": {
+          "uv": [
+            1,
+            8,
+            5,
+            11
+          ],
+          "texture": "#house"
+        },
+        "east": {
+          "uv": [
+            1,
+            8,
+            5,
+            11
+          ],
+          "texture": "#house"
+        },
+        "up": {
+          "uv": [
+            1,
+            8,
+            5,
+            11
+          ],
+          "texture": "#house"
+        },
+        "down": {
+          "uv": [
+            1,
+            8,
+            5,
+            11
+          ],
+          "texture": "#house"
+        }
+      }
+    },
+    {
+      "name": "gable_ear_right",
+      "from": [
+        6.3,
+        9.2,
+        4.6
+      ],
+      "to": [
+        8.5,
+        11.0,
+        5.8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            11,
+            8,
+            15,
+            11
+          ],
+          "texture": "#house"
+        },
+        "south": {
+          "uv": [
+            11,
+            8,
+            15,
+            11
+          ],
+          "texture": "#house"
+        },
+        "west": {
+          "uv": [
+            11,
+            8,
+            15,
+            11
+          ],
+          "texture": "#house"
+        },
+        "east": {
+          "uv": [
+            11,
+            8,
+            15,
+            11
+          ],
+          "texture": "#house"
+        },
+        "up": {
+          "uv": [
+            11,
+            8,
+            15,
+            11
+          ],
+          "texture": "#house"
+        },
+        "down": {
+          "uv": [
+            11,
+            8,
+            15,
+            11
+          ],
+          "texture": "#house"
+        }
+      }
+    },
+    {
+      "name": "door_drape",
+      "from": [
+        2.2,
+        3.6,
+        4.2
+      ],
+      "to": [
+        7.4,
+        5.0,
+        5.3
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            10,
+            10,
+            16,
+            16
+          ],
+          "texture": "#bridge"
+        },
+        "south": {
+          "uv": [
+            10,
+            10,
+            16,
+            16
+          ],
+          "texture": "#bridge"
+        },
+        "west": {
+          "uv": [
+            10,
+            10,
+            16,
+            16
+          ],
+          "texture": "#bridge"
+        },
+        "east": {
+          "uv": [
+            10,
+            10,
+            16,
+            16
+          ],
+          "texture": "#bridge"
+        },
+        "up": {
+          "uv": [
+            10,
+            10,
+            16,
+            16
+          ],
+          "texture": "#bridge"
+        },
+        "down": {
+          "uv": [
+            10,
+            10,
+            16,
+            16
+          ],
+          "texture": "#bridge"
+        }
+      }
+    },
+    {
+      "name": "door_steps",
+      "from": [
+        2.4,
+        0.0,
+        1.8
+      ],
+      "to": [
+        7.2,
+        2.2,
+        5.2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            10,
+            0,
+            16,
+            10
+          ],
+          "texture": "#bridge"
+        },
+        "south": {
+          "uv": [
+            10,
+            0,
+            16,
+            10
+          ],
+          "texture": "#bridge"
+        },
+        "west": {
+          "uv": [
+            10,
+            0,
+            16,
+            10
+          ],
+          "texture": "#bridge"
+        },
+        "east": {
+          "uv": [
+            10,
+            0,
+            16,
+            10
+          ],
+          "texture": "#bridge"
+        },
+        "up": {
+          "uv": [
+            10,
+            0,
+            16,
+            10
+          ],
+          "texture": "#bridge"
+        },
+        "down": {
+          "uv": [
+            10,
+            0,
+            16,
+            10
+          ],
+          "texture": "#bridge"
+        }
+      }
+    },
+    {
+      "name": "tree_trunk_lower",
+      "from": [
+        9.8,
+        0.0,
+        6.2
+      ],
+      "to": [
+        13.8,
+        6.8,
+        10.4
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#trunk"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#trunk"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#trunk"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#trunk"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#trunk"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#trunk"
+        }
+      }
+    },
+    {
+      "name": "tree_trunk_upper",
+      "from": [
+        9.2,
+        6.0,
+        7.0
+      ],
+      "to": [
+        13.0,
+        11.6,
+        11.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#trunk"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#trunk"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#trunk"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#trunk"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#trunk"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#trunk"
+        }
+      },
+      "rotation": {
+        "origin": [
+          11.2,
+          6.0,
+          9.0
+        ],
+        "axis": "z",
+        "angle": 22.5
+      }
+    },
+    {
+      "name": "canopy_low_front",
+      "from": [
+        9.6,
+        4.2,
+        3.2
+      ],
+      "to": [
+        15.8,
+        9.6,
+        9.6
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        }
+      }
+    },
+    {
+      "name": "canopy_mid_left",
+      "from": [
+        8.6,
+        8.6,
+        5.0
+      ],
+      "to": [
+        16.0,
+        14.4,
+        12.8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        }
+      }
+    },
+    {
+      "name": "canopy_top_crown",
+      "from": [
+        4.2,
+        11.4,
+        6.6
+      ],
+      "to": [
+        13.4,
+        16.0,
+        15.4
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        }
+      }
+    },
+    {
+      "name": "canopy_back_right",
+      "from": [
+        1.2,
+        10.4,
+        9.8
+      ],
+      "to": [
+        7.8,
+        15.0,
+        15.8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        }
+      }
+    },
+    {
+      "name": "canopy_accent_front",
+      "from": [
+        6.4,
+        9.8,
+        3.8
+      ],
+      "to": [
+        11.0,
+        13.8,
+        8.2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#leaves"
+        }
+      }
+    },
+    {
+      "name": "purple_bridge_deck",
+      "from": [
+        8.3,
+        0.0,
+        0.5
+      ],
+      "to": [
+        12.3,
+        1.1,
+        6.4
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            0,
+            0,
+            10,
+            10
+          ],
+          "texture": "#bridge"
+        },
+        "down": {
+          "uv": [
+            10,
+            0,
+            16,
+            10
+          ],
+          "texture": "#bridge"
+        },
+        "north": {
+          "uv": [
+            0,
+            0,
+            10,
+            2
+          ],
+          "texture": "#bridge"
+        },
+        "south": {
+          "uv": [
+            0,
+            8,
+            10,
+            10
+          ],
+          "texture": "#bridge"
+        },
+        "west": {
+          "uv": [
+            10,
+            0,
+            16,
+            10
+          ],
+          "texture": "#bridge"
+        },
+        "east": {
+          "uv": [
+            10,
+            0,
+            16,
+            10
+          ],
+          "texture": "#bridge"
+        }
+      },
+      "rotation": {
+        "origin": [
+          10.3,
+          0.0,
+          0.5
+        ],
+        "axis": "x",
+        "angle": -22.5
+      }
+    },
+    {
+      "name": "bridge_rail_left",
+      "from": [
+        7.9,
+        0.9,
+        0.5
+      ],
+      "to": [
+        8.6,
+        2.5,
+        6.2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            10,
+            0,
+            16,
+            10
+          ],
+          "texture": "#bridge"
+        },
+        "south": {
+          "uv": [
+            10,
+            0,
+            16,
+            10
+          ],
+          "texture": "#bridge"
+        },
+        "west": {
+          "uv": [
+            10,
+            0,
+            16,
+            10
+          ],
+          "texture": "#bridge"
+        },
+        "east": {
+          "uv": [
+            10,
+            0,
+            16,
+            10
+          ],
+          "texture": "#bridge"
+        },
+        "up": {
+          "uv": [
+            10,
+            0,
+            16,
+            10
+          ],
+          "texture": "#bridge"
+        },
+        "down": {
+          "uv": [
+            10,
+            0,
+            16,
+            10
+          ],
+          "texture": "#bridge"
+        }
+      },
+      "rotation": {
+        "origin": [
+          10.3,
+          0.0,
+          0.5
+        ],
+        "axis": "x",
+        "angle": -22.5
+      }
+    },
+    {
+      "name": "bridge_rail_right",
+      "from": [
+        12.0,
+        0.9,
+        0.5
+      ],
+      "to": [
+        12.7,
+        2.5,
+        6.2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            10,
+            0,
+            16,
+            10
+          ],
+          "texture": "#bridge"
+        },
+        "south": {
+          "uv": [
+            10,
+            0,
+            16,
+            10
+          ],
+          "texture": "#bridge"
+        },
+        "west": {
+          "uv": [
+            10,
+            0,
+            16,
+            10
+          ],
+          "texture": "#bridge"
+        },
+        "east": {
+          "uv": [
+            10,
+            0,
+            16,
+            10
+          ],
+          "texture": "#bridge"
+        },
+        "up": {
+          "uv": [
+            10,
+            0,
+            16,
+            10
+          ],
+          "texture": "#bridge"
+        },
+        "down": {
+          "uv": [
+            10,
+            0,
+            16,
+            10
+          ],
+          "texture": "#bridge"
+        }
+      },
+      "rotation": {
+        "origin": [
+          10.3,
+          0.0,
+          0.5
+        ],
+        "axis": "x",
+        "angle": -22.5
+      }
+    },
+    {
+      "name": "ground_recipe_book",
+      "from": [
+        13.0,
+        0.0,
+        0.6
+      ],
+      "to": [
+        15.5,
+        0.8,
+        3.1
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            0,
+            10,
+            10,
+            16
+          ],
+          "texture": "#bridge"
+        },
+        "down": {
+          "uv": [
+            0,
+            10,
+            10,
+            16
+          ],
+          "texture": "#bridge"
+        },
+        "north": {
+          "uv": [
+            0,
+            14,
+            10,
+            16
+          ],
+          "texture": "#bridge"
+        },
+        "south": {
+          "uv": [
+            0,
+            14,
+            10,
+            16
+          ],
+          "texture": "#bridge"
+        },
+        "west": {
+          "uv": [
+            0,
+            14,
+            10,
+            16
+          ],
+          "texture": "#bridge"
+        },
+        "east": {
+          "uv": [
+            0,
+            14,
+            10,
+            16
+          ],
+          "texture": "#bridge"
+        }
+      },
+      "rotation": {
+        "origin": [
+          14.25,
+          0.0,
+          1.85
+        ],
+        "axis": "y",
+        "angle": -22.5
+      }
+    }
+  ]
+}

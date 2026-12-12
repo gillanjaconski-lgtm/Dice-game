@@ -1,0 +1,11 @@
+{
+  "values": [
+    "dice_game:attack_mid",
+    "dice_game:attack_big",
+    "dice_game:attack_xl",
+    "dice_game:attack_extreme",
+    "dice_game:shadow_kill",
+    "dice_game:charge",
+    "dice_game:blast"
+  ]
+}

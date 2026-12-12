@@ -1,0 +1,28 @@
+build/
+.gradle/
+run/
+*.iml
+.idea/
+
+# A12-0: build temp output (changes every build)
+out_tmp/
+build/logs/
+
+# A12-0: deploy backups (9.9MB each jar)
+*.jar
+
+# A12-0: Windows thumbnail cache
+Thumbs.db
+desktop.ini
+# 本地参考源码（第三方，仅作查阅，不提交）
+参考源码/
+
+# 2026-11-18: javac 未带 -d 时误输出到工作目录的残留（根目录 com/ 包树 + 散落 class）
+/com/
+*.class
+
+# 2026-11-18: 会话探测 / 验证输出 / 调研临时目录
+_session_probe/
+out_verify/
+_调研/
+__pycache__/

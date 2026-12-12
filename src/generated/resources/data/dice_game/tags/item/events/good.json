@@ -1,0 +1,13 @@
+{
+  "values": [
+    "dice_game:event_rush",
+    "dice_game:event_angel",
+    "dice_game:event_sale",
+    "dice_game:event_drop",
+    "dice_game:event_battle_joy",
+    "dice_game:event_red",
+    "dice_game:event_divine",
+    "dice_game:event_secret_invest",
+    "dice_game:event_chip_discount"
+  ]
+}

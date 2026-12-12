@@ -1,0 +1,11 @@
+{
+  "values": [
+    "dice_game:event_poison",
+    "dice_game:event_quake",
+    "dice_game:event_card_wipe",
+    "dice_game:event_crowd",
+    "dice_game:event_thunder",
+    "dice_game:event_raccoon",
+    "dice_game:event_coin_bomb"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "values": [
+    "dice_game:chip_bounty_mask_hero",
+    "dice_game:chip_bounty_mask_raid",
+    "dice_game:chip_bounty_coin_bag",
+    "dice_game:chip_bounty_terminal",
+    "dice_game:chip_bounty_treadmill",
+    "dice_game:chip_bounty_wanted",
+    "dice_game:chip_bounty_small",
+    "dice_game:chip_bounty_big",
+    "dice_game:chip_bounty_gold_block"
+  ]
+}

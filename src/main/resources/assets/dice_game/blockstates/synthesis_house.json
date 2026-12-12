@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "dice_game:block/synthesis_house"
+    },
+    "facing=east": {
+      "model": "dice_game:block/synthesis_house",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "dice_game:block/synthesis_house",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "dice_game:block/synthesis_house",
+      "y": 270
+    }
+  }
+}

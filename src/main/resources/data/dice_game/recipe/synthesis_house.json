@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CCC",
+    " W ",
+    "MTM"
+  ],
+  "key": {
+    "C": {
+      "tag": "dice_game:cards"
+    },
+    "W": {
+      "item": "dice_game:blank_card"
+    },
+    "M": {
+      "item": "minecraft:bone_meal"
+    },
+    "T": {
+      "tag": "minecraft:saplings"
+    }
+  },
+  "result": {
+    "id": "dice_game:synthesis_house",
+    "count": 1
+  }
+}

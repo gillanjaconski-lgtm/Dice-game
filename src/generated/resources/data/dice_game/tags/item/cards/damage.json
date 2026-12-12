@@ -1,0 +1,10 @@
+{
+  "values": [
+    "dice_game:damage",
+    "dice_game:demolition",
+    "dice_game:destroy",
+    "dice_game:laser",
+    "dice_game:tome",
+    "dice_game:railgun"
+  ]
+}

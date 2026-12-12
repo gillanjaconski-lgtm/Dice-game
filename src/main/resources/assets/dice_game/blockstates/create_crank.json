@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=down": {
+      "model": "dice_game:block/create_crank",
+      "x": 180
+    },
+    "facing=east": {
+      "model": "dice_game:block/create_crank",
+      "x": 90,
+      "y": 90
+    },
+    "facing=north": {
+      "model": "dice_game:block/create_crank",
+      "x": 90
+    },
+    "facing=south": {
+      "model": "dice_game:block/create_crank",
+      "x": 90,
+      "y": 180
+    },
+    "facing=up": {
+      "model": "dice_game:block/create_crank"
+    },
+    "facing=west": {
+      "model": "dice_game:block/create_crank",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

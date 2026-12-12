@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "id": "dice_game:dice"
+    },
+    "title": {
+      "translate": "advancements.dice_game.root.title"
+    },
+    "description": {
+      "translate": "advancements.dice_game.root.description"
+    },
+    "background": "dice_game:textures/gui/arena2/bg.png",
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "tick": {
+      "trigger": "minecraft:tick"
+    }
+  }
+}

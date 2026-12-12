@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "dice_game:block/bookstore"
+    },
+    "facing=east": {
+      "model": "dice_game:block/bookstore",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "dice_game:block/bookstore",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "dice_game:block/bookstore",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "values": [
+    "#dice_game:events/good",
+    "#dice_game:events/bad",
+    "dice_game:event_complement"
+  ]
+}

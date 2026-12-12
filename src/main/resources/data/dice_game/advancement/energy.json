@@ -1,0 +1,22 @@
+{
+  "parent": "dice_game:root",
+  "display": {
+    "icon": {
+      "id": "dice_game:chip_tech_crank"
+    },
+    "title": {
+      "translate": "advancements.dice_game.energy.title"
+    },
+    "description": {
+      "translate": "advancements.dice_game.energy.description"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "energy": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "values": [
+    "#dice_game:chips/bounty",
+    "#dice_game:chips/heal",
+    "#dice_game:chips/mark",
+    "#dice_game:chips/tech",
+    "#dice_game:chips/block",
+    "#dice_game:chips/general"
+  ]
+}

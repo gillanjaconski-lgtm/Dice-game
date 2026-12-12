@@ -1,0 +1,8 @@
+{
+  "values": [
+    "#dice_game:role_cards/dps",
+    "#dice_game:role_cards/sub",
+    "#dice_game:role_cards/money",
+    "#dice_game:role_cards/util"
+  ]
+}

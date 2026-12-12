@@ -1,0 +1,22 @@
+{
+  "parent": "dice_game:knockback",
+  "display": {
+    "icon": {
+      "id": "dice_game:star_coin"
+    },
+    "title": {
+      "translate": "advancements.dice_game.first_coin.title"
+    },
+    "description": {
+      "translate": "advancements.dice_game.first_coin.description"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "coin": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "values": [
+    "dice_game:chip_gen_knuckle2",
+    "dice_game:chip_gen_knuckle3",
+    "dice_game:chip_gen_knuckle4",
+    "dice_game:chip_gen_mouthguard",
+    "dice_game:chip_gen_radio",
+    "dice_game:chip_gen_tome",
+    "dice_game:chip_gen_recycle",
+    "dice_game:chip_gen_belt",
+    "dice_game:chip_gen_hourglass",
+    "dice_game:chip_gen_vip",
+    "dice_game:chip_gen_wingman",
+    "dice_game:chip_gen_pierce",
+    "dice_game:chip_gen_adrenaline",
+    "dice_game:chip_gen_muzzle",
+    "dice_game:chip_gen_bank_card"
+  ]
+}

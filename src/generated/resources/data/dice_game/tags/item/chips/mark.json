@@ -1,0 +1,11 @@
+{
+  "values": [
+    "dice_game:chip_mark_sight",
+    "dice_game:chip_mark_danger",
+    "dice_game:chip_mark_laser",
+    "dice_game:chip_mark_sniper",
+    "dice_game:chip_mark_knife",
+    "dice_game:chip_mark_blade",
+    "dice_game:chip_mark_bullet"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "values": [
+    "dice_game:chip_tech_generator",
+    "dice_game:chip_tech_crank",
+    "dice_game:chip_tech_wheel",
+    "dice_game:chip_tech_tesla",
+    "dice_game:chip_tech_battery",
+    "dice_game:chip_tech_baton",
+    "dice_game:chip_tech_surge"
+  ]
+}

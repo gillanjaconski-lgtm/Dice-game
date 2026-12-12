@@ -1,0 +1,29 @@
+{
+  "parent": "dice_game:root",
+  "display": {
+    "icon": {
+      "id": "dice_game:dice"
+    },
+    "title": {
+      "translate": "advancements.dice_game.dice_blessing.title"
+    },
+    "description": {
+      "translate": "advancements.dice_game.dice_blessing.description"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "dice": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "dice_game:dice"
+          }
+        ]
+      }
+    }
+  }
+}

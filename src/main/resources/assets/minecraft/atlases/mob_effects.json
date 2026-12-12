@@ -1,0 +1,239 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "minecraft:item/golden_chestplate",
+      "sprite": "dice_game:immovable"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/role/icon/role_21",
+      "sprite": "dice_game:fuze"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/role/icon/role_12",
+      "sprite": "dice_game:destined_ending"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/role/icon/role_04",
+      "sprite": "dice_game:vampiric_blood"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/role/icon/role_22",
+      "sprite": "dice_game:pursuit"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:gui/chip/system_bounty",
+      "sprite": "dice_game:bounty"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:gui/chip/system_mark",
+      "sprite": "dice_game:mark"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/event/divine",
+      "sprite": "dice_game:divine"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/event/coin_bomb",
+      "sprite": "dice_game:coin_bomb"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/event/thunder",
+      "sprite": "dice_game:lightning_storm"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/framed",
+      "sprite": "dice_game:framed"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/free_choice",
+      "sprite": "dice_game:flight"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/icecream",
+      "sprite": "dice_game:vigor_1"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/icecream",
+      "sprite": "dice_game:vigor_2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/icecream",
+      "sprite": "dice_game:vigor_3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/icecream",
+      "sprite": "dice_game:vigor_4"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/icecream",
+      "sprite": "dice_game:vigor_5"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/icecream",
+      "sprite": "dice_game:vigor_6"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/icecream",
+      "sprite": "dice_game:vigor_7"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/icecream",
+      "sprite": "dice_game:vigor_8"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/icecream",
+      "sprite": "dice_game:vigor_9"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/kings_power",
+      "sprite": "dice_game:kings_power_1"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/kings_power",
+      "sprite": "dice_game:kings_power_2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/kings_power",
+      "sprite": "dice_game:kings_power_3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/kings_power",
+      "sprite": "dice_game:kings_power_4"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/kings_power",
+      "sprite": "dice_game:kings_power_5"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/kings_power",
+      "sprite": "dice_game:kings_power_6"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/kings_power",
+      "sprite": "dice_game:kings_power_7"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/kings_power",
+      "sprite": "dice_game:kings_power_8"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/kings_power",
+      "sprite": "dice_game:kings_power_9"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/rage",
+      "sprite": "dice_game:rage_1"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/rage",
+      "sprite": "dice_game:rage_2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/rage",
+      "sprite": "dice_game:rage_3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/rage",
+      "sprite": "dice_game:rage_4"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/rage",
+      "sprite": "dice_game:rage_5"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/rage",
+      "sprite": "dice_game:rage_6"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/rage",
+      "sprite": "dice_game:rage_7"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/rage",
+      "sprite": "dice_game:rage_8"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:item/card/icon/rage",
+      "sprite": "dice_game:rage_9"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:mob_effect/inspire_1",
+      "sprite": "dice_game:inspire_2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:mob_effect/inspire_1",
+      "sprite": "dice_game:inspire_3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:mob_effect/inspire_1",
+      "sprite": "dice_game:inspire_4"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:mob_effect/inspire_1",
+      "sprite": "dice_game:inspire_5"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:mob_effect/inspire_1",
+      "sprite": "dice_game:inspire_6"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:mob_effect/inspire_1",
+      "sprite": "dice_game:inspire_7"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:mob_effect/inspire_1",
+      "sprite": "dice_game:inspire_8"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dice_game:mob_effect/inspire_1",
+      "sprite": "dice_game:inspire_9"
+    }
+  ]
+}

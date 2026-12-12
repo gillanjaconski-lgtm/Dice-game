@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "dice_game:block/coin_bag"
+    },
+    "facing=east": {
+      "model": "dice_game:block/coin_bag",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "dice_game:block/coin_bag",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "dice_game:block/coin_bag",
+      "y": 270
+    }
+  }
+}

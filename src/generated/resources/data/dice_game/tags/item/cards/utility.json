@@ -1,0 +1,13 @@
+{
+  "values": [
+    "dice_game:roadblock",
+    "dice_game:dice_point",
+    "dice_game:extra_dice",
+    "dice_game:share_card",
+    "dice_game:warp",
+    "dice_game:heal",
+    "dice_game:wish",
+    "dice_game:deterrence",
+    "dice_game:targeted_assault"
+  ]
+}

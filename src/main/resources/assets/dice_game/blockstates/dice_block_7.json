@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "dice_game:block/dice_block_7"
+    }
+  }
+}
