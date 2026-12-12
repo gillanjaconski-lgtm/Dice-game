@@ -34,15 +34,23 @@ public class EventItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        if (stack.isEmpty() || !stack.is(this)) {
+            return InteractionResultHolder.fail(stack);
+        }
         if (level.isClientSide) {
             return InteractionResultHolder.sidedSuccess(stack, true);
         }
         if (player instanceof ServerPlayer sp) {
+            // 事件凭证为一次性消耗品：先扣除再触发，避免事件改动背包或造成死亡后仍保留凭证。
+            stack.shrink(1);
+            sp.getInventory().setChanged();
             // fromEventItem=true：玩家已主动右键事件物品，就是要它立即生效 → 跳过潜能“物品化”拦截，
             // 否则麻烦侦探潜能下右键事件物品会「物品 → 又变物品」死循环。
             TileEvents.triggerType(sp, type, true);
+            // 事件可能把奖励放进刚空出的手持槽，返回实际手持物，避免原版回写旧空栈吞掉奖励。
+            return InteractionResultHolder.consume(sp.getItemInHand(hand));
         }
-        return InteractionResultHolder.success(stack);
+        return InteractionResultHolder.fail(stack);
     }
 
     @Override

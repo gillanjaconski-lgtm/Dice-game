@@ -16,7 +16,7 @@ issueTrackerURL="https://github.com/gillanjaconski-lgtm/Dice-game/issues"
 
 [[mods]] #mandatory
 modId="dice_game" #mandatory
-version="1.0.0-1.21.1" #mandatory
+version="1.0.1-1.21.1" #mandatory
 displayName="Dice Game" #mandatory
 displayURL="https://github.com/gillanjaconski-lgtm/Dice-game"
 logoFile="logo.png"

@@ -279,8 +279,10 @@ public final class DiceRollAnimation {
             buffers.endBatch();
             RenderSystem.disableBlend();
         } else {
+            // HUD 中使用独立模型的实体渲染层，避免区块 solid 层进入 Iris 的地形着色路径。
+            // null 让 NeoForge 按模型渲染层映射到对应实体层，不依赖第一/第三人称手部渲染状态。
             mc.getBlockRenderer().renderSingleBlock(state, pose, buffers, 0xF000F0,
-                    OverlayTexture.NO_OVERLAY, ModelData.EMPTY, RenderType.solid());
+                    OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
             buffers.endBatch();
         }
         pose.popPose();
