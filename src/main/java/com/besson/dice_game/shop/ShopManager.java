@@ -75,7 +75,7 @@ public final class ShopManager {
         boolean transferred;
         /** 银行卡存储：与转账一致，每次进店最多存储一次 */
         boolean stored;
-        /** A16：每次进店只允许请求一次全服金币表（重复请求直接丢弃，防无限拉取） */
+        /** 商人的金币表每次进店发一次，其他玩家仅同步自己的余额和筹码。 */
         boolean transferInfoSent;
         /** 本次商店是否吃到了「大酬宾」加赠。 */
         boolean sale;
@@ -145,6 +145,7 @@ public final class ShopManager {
 
     /** 打开商店：刷新卡牌并下发 */
     public static void open(ServerPlayer player) {
+        if (!TradeAccess.allowed(player)) return;
         Economy.ensureLoaded();
         Session s = new Session();
         // ---- 基础张数（§128：默认 3 件 = 效果 2 + 战斗 1，件数由 Economy.cardItemCount 决定）----
@@ -329,6 +330,7 @@ public final class ShopManager {
      * （删字段会让旧 economy.json 解析报错）。</p>
      */
     public static void transfer(ServerPlayer player, String targetName, int amount) {
+        if (!TradeAccess.allowed(player)) return;
         Economy.ensureLoaded();
         Session s = OPEN.live(player.getUUID(), player.level().getGameTime());
         if (s == null) {
@@ -394,6 +396,7 @@ public final class ShopManager {
      * 不主动下发 {@code ShopOpenPayload} 以保持玩家停留在转账界面。</p>
      */
     public static void storeToBankCard(ServerPlayer player, int amount) {
+        if (!TradeAccess.allowed(player)) return;
         Economy.ensureLoaded();
         Session s = OPEN.live(player.getUUID(), player.level().getGameTime());
         if (s == null) {
@@ -414,7 +417,7 @@ public final class ShopManager {
         int own = Coins.get(player);
         // 严禁欠债存钱（与转账口径一致，杜绝透支印币）
         if (own < 0) {
-            Notify.to(player, "notice.dice_game.transfer_in_debt", 0xFFFF5555);
+            Notify.to(player, "notice.dice_game.bank_card_store_in_debt", 0xFFFF5555);
             return;
         }
         if (!com.besson.dice_game.chip.ChipTransfer.isValidTransferAmount(player, amount)) {
@@ -447,20 +450,16 @@ public final class ShopManager {
     public static void sendTransferInfo(ServerPlayer player) {
         // A16：必须持有有效的商店会话（对照 transfer() 第一行），否则一律不发
         Session s = OPEN.live(player.getUUID(), player.level().getGameTime());
-        if (s == null) {
+        if (s == null || s.transferInfoSent) {
             return;
         }
-        // 同步最新金币与筹码装配状态，确保转账界面的银行卡按钮与上限实时准确
+        // 同一商店内换页和缩放都会重建界面。余额与装备变化由各自的写入路径主动推送。
+        s.transferInfoSent = true;
         com.besson.dice_game.chip.ChipLoadout.sync(player);
         boolean merchant = com.besson.dice_game.data.RoleState.roleIndex(player)
                 == MERCHANT_ROLE_INDEX;
         String data = "";
         if (merchant) {
-            // A16：每次进店只允许请求一次，重复请求直接丢弃（不发包）
-            if (s.transferInfoSent) {
-                return;
-            }
-            s.transferInfoSent = true;
             // A15：边拼边判长度，序列化上限 4096，这里留安全余量，超限即截断并加省略标记
             final int limit = 1900;
             StringBuilder sb = new StringBuilder();
@@ -493,14 +492,12 @@ public final class ShopManager {
 
     /** 以服务端保存的报价完成单槽购买。 */
     public static void buy(ServerPlayer player, java.util.UUID sessionId, int slot) {
-        if (sessionId == null || slot < 0) {
+        if (!TradeAccess.allowed(player) || sessionId == null || slot < 0) {
             return;
         }
         Session s = OPEN.live(player.getUUID(), player.level().getGameTime());
         if (s == null || !s.id.equals(sessionId)) {
-            PacketDistributor.sendToPlayer(player,
-                    new com.besson.dice_game.net.NoticePayload(
-                            com.besson.dice_game.data.Lang.t("text.dice_game.shopmanager.1"), 0xFFFF5555));
+            Notify.to(player, "notice.dice_game.shop_closed", 0xFFFF5555);
             return;
         }
         if (slot >= s.cards.size()) {

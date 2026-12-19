@@ -1,39 +1,34 @@
 package com.besson.dice_game.net;
 
+import java.util.UUID;
+
 import com.besson.dice_game.DiceGameMod;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * 服务端 -&gt; 客户端：合成屋卡牌制作结果回包（协议 v57）。
- *
- * @param ok       是否制作成功
- * @param message  状态栏反馈消息
- * @param cardId   本次尝试制作的卡牌 ID
- * @param newCoins 操作后服务端权威金币余额
+ * 服务端回传本次请求的结果，提示与物品名均在客户端翻译。
+ * 会话失效时不读取或更新余额，客户端忽略占位的 newCoins。
  */
-public record CardCraftResultPayload(boolean ok, String message, String cardId, int newCoins)
-        implements CustomPacketPayload {
-
-    private static final int MAX_MESSAGE_LEN = 256;
-
-    public CardCraftResultPayload {
-        message = message == null ? "" : message;
-        cardId = cardId == null ? "" : cardId;
-    }
+public record CardCraftResultPayload(UUID sessionId, int requestId, boolean ok, boolean sessionValid,
+                                     Component message, int newCoins) implements CustomPacketPayload {
 
     public static final Type<CardCraftResultPayload> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath(DiceGameMod.MOD_ID, "card_craft_result"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, CardCraftResultPayload> STREAM_CODEC =
             StreamCodec.composite(
+                    CardCraftOpenPayload.SESSION_CODEC, CardCraftResultPayload::sessionId,
+                    ByteBufCodecs.VAR_INT, CardCraftResultPayload::requestId,
                     ByteBufCodecs.BOOL, CardCraftResultPayload::ok,
-                    ByteBufCodecs.stringUtf8(MAX_MESSAGE_LEN), CardCraftResultPayload::message,
-                    ByteBufCodecs.stringUtf8(ModPayloads.MAX_CARD_ID_LEN), CardCraftResultPayload::cardId,
+                    ByteBufCodecs.BOOL, CardCraftResultPayload::sessionValid,
+                    ComponentSerialization.STREAM_CODEC, CardCraftResultPayload::message,
                     ByteBufCodecs.VAR_INT, CardCraftResultPayload::newCoins,
                     CardCraftResultPayload::new);
 

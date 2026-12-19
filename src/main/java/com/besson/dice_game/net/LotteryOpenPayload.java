@@ -8,7 +8,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
-/** 服务端 -&gt; 客户端：打开抽奖格（只带余额，价格客户端从配置读不到就显示服务端给的）。 */
+/** 打开或刷新抽奖格，同步价格与余额。 */
 public record LotteryOpenPayload(int coins, int priceOne, int priceTen) implements CustomPacketPayload {
 
     public static final Type<LotteryOpenPayload> TYPE = new Type<>(

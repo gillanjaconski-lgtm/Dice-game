@@ -2,7 +2,9 @@ package com.besson.dice_game.client.chip;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
+import com.besson.dice_game.chip.ChipText;
 import com.besson.dice_game.data.RoleSkillText;
 
 /**
@@ -73,36 +75,34 @@ public final class SkillTextLayout {
         return out;
     }
 
+    private static String skillPrefix(int slot) {
+        return ChipText.resolve(switch (slot) {
+            case 1 -> "gui.dice_game.assembly.skill.active";
+            case 2 -> "gui.dice_game.assembly.skill.passive";
+            default -> "gui.dice_game.assembly.skill.potential";
+        });
+    }
+
     /** 把一条技能原文转成「前缀 + 合并后的正文」。 */
     private static Seg forSlot(int slot, String text, int bodyColor) {
-        String prefix;
-        int prefixColor;
-        switch (slot) {
-            case 1 -> {
-                prefix = "主动技能：";
-                prefixColor = C_ACTIVE;
-            }
-            case 2 -> {
-                prefix = "被动技能：";
-                prefixColor = C_PASSIVE;
-            }
-            default -> {
-                prefix = "潜能突破：";
-                prefixColor = C_POTENTIAL;
-            }
-        }
+        int prefixColor = switch (slot) {
+            case 1 -> C_ACTIVE;
+            case 2 -> C_PASSIVE;
+            default -> C_POTENTIAL;
+        };
         String body = stripPrefix(text);
-        String merged = mergeSentences(body);
+        String merged = body.contains("。") || body.contains("；") ? mergeSentences(body) : body;
         if (merged.isEmpty()) {
             return null;
         }
-        return new Seg(prefix, prefixColor, merged, bodyColor);
+        return new Seg(skillPrefix(slot), prefixColor, merged, bodyColor);
     }
 
-    /** 去掉原文自带的「主动：/被动：/潜能突破：/主动技能：」等前缀。 */
+    /** 只去掉技能原文已知的中英文标签，保留无标签技能的完整内容。 */
     private static String stripPrefix(String text) {
         String t = text.trim();
-        for (String p : new String[]{"主动技能：", "被动技能：", "潜能突破：", "主动：", "被动：", "潜能："}) {
+        for (String p : new String[]{"主动技能：", "被动技能：", "潜能突破：", "潜能激发：", "主动：", "被动：", "潜能：",
+                "Active:", "Passive:", "Potential Breakthrough:"}) {
             if (t.startsWith(p)) {
                 return t.substring(p.length()).trim();
             }
@@ -219,7 +219,7 @@ public final class SkillTextLayout {
 
     private static final int C_STRIKE_TEXT = 0xFF8C94A8;
     private static final int C_NEW_VAL = 0xFF8FF034;
-    private static final int C_LOCKED_POT = 0xFF949CB4;
+    private static final Pattern SKILL_VALUE = Pattern.compile("\\d+%?");
     private static final int C_GOLD = 0xFFFFD359;
     private static final String[] GOLD_KEYWORDS = {"受赏金加成", "boosted by Bounty"};
 
@@ -233,7 +233,7 @@ public final class SkillTextLayout {
             return "";
         }
         String key = String.format("role.dice_game.role_%02d.skill.3", roleIndex + 1);
-        String resolved = com.besson.dice_game.chip.ChipText.resolve(key);
+        String resolved = ChipText.resolve(key);
         if (resolved == null || resolved.isBlank() || resolved.equals(key)) {
             return "";
         }
@@ -245,7 +245,7 @@ public final class SkillTextLayout {
      * <ul>
      *   <li>已突破时，若突破改写了原技能数值，则在原位置以<b>灰字删除线</b>标出原值、紧跟<b>亮绿</b>新值；</li>
      *   <li>若突破包含独立新特性，以亮绿「潜能突破：」段追加在下方；纯数值改写则不重复堆砌；</li>
-     *   <li>未突破时保留清晰主动/被动原文，并附暗色潜能预览。</li>
+     *   <li>未突破时保留主动/被动原文，潜能预览由右侧升级列表展示。</li>
      * </ul>
      */
     public static List<RichBlock> buildRoleSkillBlocks(int roleIndex, boolean broken, int bodyColor) {
@@ -260,62 +260,33 @@ public final class SkillTextLayout {
         String extraPotential = potential;
 
         if (broken && !potential.isEmpty()) {
-            int roleNum = roleIndex + 1;
-            if (roleNum == 1) {
-                // role_01 老板娘：被动「减少2金币」→「减少 ~~2~~ 4 金币」，保留后半段新增特性
-                if (!active.isEmpty()) {
-                    activeRuns.add(new RichRun(active, bodyColor, false));
-                }
-                passiveRuns.addAll(replaceOnceWithStrike(passive, "减少2金币", "减少", "2", "4", bodyColor));
-                int cut = potential.indexOf("自身商店的卡牌");
-                extraPotential = cut >= 0 ? potential.substring(cut).trim() : potential;
-            } else if (roleNum == 22) {
-                // role_22 小狐狸：主动「50%」→「~~50%~~ 100%」，纯数值强化不再追加多余潜能段
-                if (!active.isEmpty()) {
-                    activeRuns.addAll(replaceOnceWithStrike(active, "50%", "", "50%", "100%", bodyColor));
-                }
-                if (!passive.isEmpty()) {
-                    passiveRuns.add(new RichRun(passive, bodyColor, false));
-                }
-                extraPotential = "";
-            } else if (roleNum == 9) {
-                // role_09 暗影猎手：坐标存储上限 3 → 5，保留副技能新增段
-                if (!active.isEmpty()) {
-                    activeRuns.add(new RichRun(active, bodyColor, false));
-                }
-                if (!passive.isEmpty()) {
-                    passiveRuns.addAll(replaceOnceWithStrike(passive, "最多储存3个", "最多储存", "3", "5", bodyColor));
-                }
-                int cut = potential.indexOf("达到上限");
-                extraPotential = cut >= 0 ? potential.substring(cut).trim() : potential;
-            } else {
-                if (!active.isEmpty()) {
-                    activeRuns.add(new RichRun(active, bodyColor, false));
-                }
-                if (!passive.isEmpty()) {
-                    passiveRuns.add(new RichRun(passive, bodyColor, false));
+            switch (roleIndex + 1) {
+                case 1 -> extraPotential = applyBreakthrough(passive, potential, passiveRuns, bodyColor, "60%", "2");
+                case 9 -> extraPotential = applyBreakthrough(passive, potential, passiveRuns, bodyColor, "3");
+                case 22 -> {
+                    // 小狐狸的加成在不同语言中分别随主动或被动说明展示。
+                    boolean inActive = active.contains("50%");
+                    extraPotential = applyBreakthrough(inActive ? active : passive, potential,
+                            inActive ? activeRuns : passiveRuns, bodyColor, "50%");
                 }
             }
-        } else {
-            if (!active.isEmpty()) {
-                activeRuns.add(new RichRun(active, bodyColor, false));
-            }
-            if (!passive.isEmpty()) {
-                passiveRuns.add(new RichRun(passive, bodyColor, false));
-            }
+        }
+        if (activeRuns.isEmpty() && !active.isEmpty()) {
+            activeRuns.add(new RichRun(active, bodyColor, false));
+        }
+        if (passiveRuns.isEmpty() && !passive.isEmpty()) {
+            passiveRuns.add(new RichRun(passive, bodyColor, false));
         }
 
         if (!activeRuns.isEmpty()) {
-            out.add(new RichBlock("主动技能：", C_ACTIVE, highlightGoldKeywords(activeRuns)));
+            out.add(new RichBlock(skillPrefix(1), C_ACTIVE, highlightGoldKeywords(activeRuns)));
         }
         if (!passiveRuns.isEmpty()) {
-            out.add(new RichBlock("被动技能：", C_PASSIVE, highlightGoldKeywords(passiveRuns)));
+            out.add(new RichBlock(skillPrefix(2), C_PASSIVE, highlightGoldKeywords(passiveRuns)));
         }
         if (broken && extraPotential != null && !extraPotential.isBlank()) {
-            int potColor = broken ? C_NEW_VAL : C_LOCKED_POT;
-            String potPrefix = broken ? "潜能突破：" : "潜能预览：";
-            out.add(new RichBlock(potPrefix, broken ? C_NEW_VAL : C_POTENTIAL,
-                    highlightGoldKeywords(List.of(new RichRun(extraPotential, potColor, false)))));
+            out.add(new RichBlock(skillPrefix(3), C_NEW_VAL,
+                    highlightGoldKeywords(List.of(new RichRun(extraPotential, C_NEW_VAL, false)))));
         }
         return out;
     }
@@ -354,28 +325,37 @@ public final class SkillTextLayout {
         return out;
     }
 
-    private static List<RichRun> replaceOnceWithStrike(String text, String anchor,
-                                                       String keepPrefix, String oldVal, String newVal,
-                                                       int bodyColor) {
-        List<RichRun> runs = new ArrayList<>();
-        if (text == null || text.isEmpty()) {
-            return runs;
+    /** 从本地化潜能首句读取增强值，保留原技能的单位和后续特性。匹配失败时原样展示两段。 */
+    private static String applyBreakthrough(String text, String potential, List<RichRun> runs,
+                                            int bodyColor, String... oldValues) {
+        String[] parts = potential.split("。|\\.\\s+", 2);
+        var upgrades = SKILL_VALUE.matcher(parts[0]);
+        var original = SKILL_VALUE.matcher(text);
+        List<RichRun> changed = new ArrayList<>();
+        int pos = 0;
+        for (String old : oldValues) {
+            if (!upgrades.find() || old.endsWith("%") != upgrades.group().endsWith("%")) {
+                return potential;
+            }
+            do {
+                if (!original.find()) {
+                    return potential;
+                }
+            } while (!original.group().equals(old));
+            if (original.start() > pos) {
+                changed.add(new RichRun(text.substring(pos, original.start()), bodyColor, false));
+            }
+            changed.add(new RichRun(old, C_STRIKE_TEXT, true));
+            changed.add(new RichRun(" " + upgrades.group(), C_NEW_VAL, false));
+            pos = original.end();
         }
-        int idx = text.indexOf(anchor);
-        if (idx < 0) {
-            runs.add(new RichRun(text, bodyColor, false));
-            return runs;
+        if (upgrades.find()) {
+            return potential;
         }
-        String before = text.substring(0, idx) + keepPrefix;
-        String after = text.substring(idx + anchor.length());
-        if (!before.isEmpty()) {
-            runs.add(new RichRun(before, bodyColor, false));
+        if (pos < text.length()) {
+            changed.add(new RichRun(text.substring(pos), bodyColor, false));
         }
-        runs.add(new RichRun(oldVal, C_STRIKE_TEXT, true));
-        runs.add(new RichRun(" " + newVal, C_NEW_VAL, false));
-        if (!after.isEmpty()) {
-            runs.add(new RichRun(after, bodyColor, false));
-        }
-        return runs;
+        runs.addAll(changed);
+        return parts.length == 2 ? parts[1].trim() : "";
     }
 }

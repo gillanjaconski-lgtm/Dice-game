@@ -19,7 +19,7 @@ import java.util.Set;
  * <p>N3（2026-11-15）新增 3 条：{@code gen_pierce} 破甲弹（2 点·通用）、
  * {@code gen_adrenaline} 肾上腺素（3 点·通用）、{@code tech_surge} 潮涌引擎（3 点·能源）。</p>
  *
- * <p>枪口补偿器（2026-11-15）新增 1 条：{@code gen_muzzle}（2 点·通用，效果牌伤害 +2）。</p>
+ * <p>箭矢：{@code gen_muzzle}（2 点·通用，效果牌伤害 +4）。</p>
  */
 public final class ChipDefs {
 
@@ -107,7 +107,7 @@ public final class ChipDefs {
             // 肾上腺素（3 点）：生命 <50% 时攻击 +8；自身发起的决斗不会被反击
             new ChipDef("gen_adrenaline", "chip.dice_game.gen_adrenaline.name", ChipSystem.GENERAL, 3,
             "chip.dice_game.gen_adrenaline.desc"),
-            // 枪口补偿器（2 点）：效果牌伤害 +2（固定值，在 ChipHooks.cardDamage）
+            // 箭矢（2 点）：效果牌伤害 +4（固定值，在 ChipHooks.cardDamage）
             new ChipDef("gen_muzzle", "chip.dice_game.gen_muzzle.name", ChipSystem.GENERAL, 2,
             "chip.dice_game.gen_muzzle.desc"),
             // 银行卡（2 点）：转账上限 +50%（10% → 60%），并在转账界面解锁「存储」按钮以生成可携带的银行卡物品

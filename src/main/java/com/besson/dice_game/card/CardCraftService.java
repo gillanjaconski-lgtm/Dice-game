@@ -5,14 +5,18 @@ import java.util.function.Predicate;
 import com.besson.dice_game.DiceGameMod;
 import com.besson.dice_game.combat.duel.DuelTag;
 import com.besson.dice_game.data.Coins;
+import com.besson.dice_game.net.CardCraftActionPayload;
 import com.besson.dice_game.net.CardCraftResultPayload;
 import com.besson.dice_game.net.ModPayloads;
+import com.besson.dice_game.shop.TradeAccess;
 import com.besson.dice_game.tile.TileEffects;
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.registries.DeferredItem;
 
 /**
@@ -29,37 +33,63 @@ public final class CardCraftService {
     private CardCraftService() {
     }
 
-    /** 执行一次卡牌制作，返回可直接回传给客户端的结果包。 */
-    public static CardCraftResultPayload craft(ServerPlayer sp, String rawCardId) {
-        String safeId = rawCardId == null ? "" : rawCardId;
-        if (sp == null) {
-            return new CardCraftResultPayload(false, "当前状态无法制作卡牌", safeId, 0);
+    /** 唯一请求入口。关闭无需交易资格，制作必须先验证当前会话，再接触金币、背包。 */
+    public static void handle(ServerPlayer sp, CardCraftActionPayload action) {
+        if (sp == null || action == null) {
+            return;
         }
-        int coins = Coins.get(sp);
-        if (sp.isRemoved() || !sp.isAlive() || sp.isSpectator()) {
-            return new CardCraftResultPayload(false, "当前状态无法制作卡牌", safeId, coins);
+        if (action.close()) {
+            CardCraftSessions.close(sp, action.sessionId());
+            return;
         }
-        if (DuelTag.isDueling(sp)) {
-            return new CardCraftResultPayload(false, "决斗期间无法制作卡牌", safeId, coins);
+        if (!TradeAccess.allowed(sp)) {
+            CardCraftSessions.clear(sp);
+            if (!sp.isRemoved()) {
+                reject(sp, action, DuelTag.isDueling(sp)
+                        ? "notice.dice_game.station_blocked_duel" : "gui.dice_game.card_craft.unavailable");
+            }
+            return;
         }
-        if (safeId.isEmpty() || safeId.length() > ModPayloads.MAX_CARD_ID_LEN) {
-            return new CardCraftResultPayload(false, "无效的卡牌配方", "", coins);
+        if (!CardCraftSessions.accept(sp, action.sessionId(), action.requestId())) {
+            reject(sp, action, "gui.dice_game.card_craft.expired");
+            return;
         }
+        PacketDistributor.sendToPlayer(sp, craft(sp, action));
+    }
 
-        CardCraftRecipes.Recipe recipe = CardCraftRecipes.byCardId(safeId);
+    private static void reject(ServerPlayer sp, CardCraftActionPayload action, String key) {
+        PacketDistributor.sendToPlayer(sp, new CardCraftResultPayload(action.sessionId(), action.requestId(),
+                false, false, Component.translatable(key), 0));
+    }
+
+    private static CardCraftResultPayload result(ServerPlayer sp, CardCraftActionPayload action,
+                                                  boolean ok, String key, Object... args) {
+        return new CardCraftResultPayload(action.sessionId(), action.requestId(), ok, true,
+                Component.translatable(key, args), Coins.get(sp));
+    }
+
+    private static CardCraftResultPayload cannotPay(ServerPlayer sp, CardCraftActionPayload action) {
+        return Coins.isQueen(sp)
+                ? result(sp, action, false, "gui.dice_game.card_craft.debt_limit")
+                : result(sp, action, false, "gui.dice_game.card_craft.need_coins", CRAFT_COIN_COST);
+    }
+
+    private static CardCraftResultPayload craft(ServerPlayer sp, CardCraftActionPayload action) {
+        String cardId = action.cardId();
+        if (cardId.isBlank() || cardId.length() > ModPayloads.MAX_CARD_ID_LEN) {
+            return result(sp, action, false, "gui.dice_game.card_craft.invalid_recipe");
+        }
+        CardCraftRecipes.Recipe recipe = CardCraftRecipes.byCardId(cardId);
         if (recipe == null) {
-            return new CardCraftResultPayload(false, "该卡牌不可在合成屋制作", safeId, coins);
+            return result(sp, action, false, "gui.dice_game.card_craft.not_craftable");
         }
         DeferredItem<Item> cardHandle = DiceGameMod.cardItem(recipe.cardId());
         if (cardHandle == null) {
-            return new CardCraftResultPayload(false, "未找到目标卡牌物品", recipe.cardId(), coins);
+            return result(sp, action, false, "gui.dice_game.card_craft.no_item");
         }
 
         if (!Coins.canPay(sp, CRAFT_COIN_COST)) {
-            String msg = Coins.isQueen(sp)
-                    ? "已达负债上限，无法制作"
-                    : "金币不足（需要 " + CRAFT_COIN_COST + " 金币）";
-            return new CardCraftResultPayload(false, msg, recipe.cardId(), coins);
+            return cannotPay(sp, action);
         }
 
         Inventory inv = sp.getInventory();
@@ -69,24 +99,20 @@ public final class CardCraftService {
         Predicate<ItemStack> corePred = st -> CardCraftRecipes.matchesCore(st, recipe);
 
         if (CardCraftRecipes.countMatching(inv, blankPred) < 1) {
-            return new CardCraftResultPayload(false, "缺少材料：白卡", recipe.cardId(), coins);
+            return result(sp, action, false, "gui.dice_game.card_craft.missing", blankCard.getDescription());
         }
         if (CardCraftRecipes.countMatching(inv, filterPred) < 1) {
-            return new CardCraftResultPayload(false,
-                    "缺少滤镜材料：" + recipe.filterItem().getDescription().getString(), recipe.cardId(), coins);
+            return result(sp, action, false, "gui.dice_game.card_craft.missing_filter",
+                    recipe.filterItem().getDescription());
         }
         if (CardCraftRecipes.countMatching(inv, corePred) < 1) {
             ItemStack corePreview = CardCraftRecipes.displayCoreStack(recipe);
-            return new CardCraftResultPayload(false,
-                    "缺少核心物品：" + corePreview.getHoverName().getString(), recipe.cardId(), coins);
+            return result(sp, action, false, "gui.dice_game.card_craft.missing_core", corePreview.getHoverName());
         }
 
         // 先扣金币再扣材料（支持 coins > 0 超额支付与女王 -100 下限）；极端异常扣料失败时完整退还金币与已扣材料
         if (!Coins.pay(sp, CRAFT_COIN_COST)) {
-            String msg = Coins.isQueen(sp)
-                    ? "已达负债上限，无法制作"
-                    : "金币不足（需要 " + CRAFT_COIN_COST + " 金币）";
-            return new CardCraftResultPayload(false, msg, recipe.cardId(), Coins.get(sp));
+            return cannotPay(sp, action);
         }
 
         // 21 张定稿配方中白卡、滤镜与核心原版物品两两互斥，前置检查通过后按序扣减各 1 个
@@ -106,17 +132,16 @@ public final class CardCraftService {
             Coins.add(sp, CRAFT_COIN_COST);
             inv.setChanged();
             sp.containerMenu.broadcastChanges();
-            return new CardCraftResultPayload(false, "材料不足，制作失败", recipe.cardId(), Coins.get(sp));
+            return result(sp, action, false, "gui.dice_game.card_craft.refunded");
         }
 
         ItemStack crafted = new ItemStack(cardHandle.get(), 1);
+        Component cardName = crafted.getHoverName();
         TileEffects.give(sp, crafted);
         inv.setChanged();
         sp.containerMenu.broadcastChanges();
 
-        CardDef def = CardDefs.byId(recipe.cardId());
-        String cardName = def != null ? def.cn() : crafted.getHoverName().getString();
-        return new CardCraftResultPayload(true, "成功制作：" + cardName, recipe.cardId(), Coins.get(sp));
+        return result(sp, action, true, "gui.dice_game.card_craft.success", cardName);
     }
 
     /** 按与 {@link CardCraftRecipes#countMatching} 同源的顺序（主背包 → 副手）消耗 1 个匹配物品并返回该副本，失败返回空栈。 */

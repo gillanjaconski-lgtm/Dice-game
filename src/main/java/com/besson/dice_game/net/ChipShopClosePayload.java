@@ -3,6 +3,7 @@ package com.besson.dice_game.net;
 import com.besson.dice_game.DiceGameMod;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -14,13 +15,14 @@ import net.minecraft.resources.ResourceLocation;
  * 而地块逐格结算会「等玩家关掉界面」，于是这一格之后的整条地块链都被卡住 ——
  * 表现就是「骰完之后什么都不触发，过一会儿才一次性触发」。</p>
  */
-public record ChipShopClosePayload() implements CustomPacketPayload {
+public record ChipShopClosePayload(long sessionId) implements CustomPacketPayload {
 
     public static final Type<ChipShopClosePayload> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath(DiceGameMod.MOD_ID, "chip_shop_close"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ChipShopClosePayload> STREAM_CODEC =
-            StreamCodec.unit(new ChipShopClosePayload());
+            StreamCodec.composite(ByteBufCodecs.VAR_LONG, ChipShopClosePayload::sessionId,
+                    ChipShopClosePayload::new);
 
     @Override
     public Type<? extends CustomPacketPayload> type() {

@@ -1,5 +1,6 @@
 package com.besson.dice_game.net;
 
+import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 import static com.besson.dice_game.DiceGameMod.MOD_ID;
@@ -28,7 +29,7 @@ public final class ModPayloads {
      * 只改实现、不改字段（如修逻辑、改注释）不需要 +1。
      * ════════════════════════════════════════════════════════════════</p>
      */
-    public static final String PROTOCOL = "58";   // v43: ArenaJudgePayload 加 attackAnimDuration  v44: 新增 ArenaAnimStartPayload  v45: ArenaJudgePayload 加 attackAnimId  v46: 新增 WorldVfxPayload  v47: ArenaChoicePayload/ArenaJudgePayload 加 koiMode + 新增 ArenaThrowStatePayload/ArenaQuickCardPayload  v48: ArenaJudgePayload 加 attackRanged + 新增 ArenaKoiActionPayload/ArenaKoiStatePayload  v49: ArenaKoiStatePayload 加 bakkaiUsed（爆回单场限用一次）  v50: 新增 RoleSelectOpenPayload（自选卡开界面）/ RoleSelectChoosePayload（自选卡确认）  v51: TargetPromptPayload 候选分片与显式范围、TargetChoosePayload 快照号与 UUID 确认（本轮未发布协议）  v52: 新增 StoreCoinPayload（银行卡存储金币）  v53: 新增词条工坊协议(AffixWorkshopOpen/Action/ResultPayload)  v54: 移除已废弃零发包的 ArenaQuickCardPayload  v55: CoinDeltaPayload 加 entityId 以全员广播头顶金币动画  v56: AffixWorkshopOpenPayload 加 mode（书店/重铸台硬门控）+ 新增合成屋协议(CardCraftOpen/Action/ResultPayload)  v57: CardCraftResultPayload 加 newCoins（合成屋消耗 1 金币并同步最新余额）  v58: ChipStatePayload 与 ChipLayerPayload 加 playerAtk/playerDef/playerHp（同步服务端真实三围）
+    public static final String PROTOCOL = "62"; // v62：骰点加成与筹码进度同步
 
     /** 服务端记录各玩家当前允许的词条工坊模式（由书店/重铸台/命令写入，登出与停服时清理，防客户端伪造越权操作）。 */
     private static final java.util.Map<java.util.UUID, Integer> ACTIVE_WORKSHOP_MODE =
@@ -66,9 +67,7 @@ public final class ModPayloads {
 
     /** 写操作 C2S 统一前置校验：非移除、存活、非旁观、非决斗中（不拦截只读打开界面/查询）。 */
     private static boolean canMutateOutOfDuel(net.minecraft.server.level.ServerPlayer sp) {
-        return sp != null && !sp.isRemoved() && sp.isAlive()
-                && !sp.isSpectator()
-                && !com.besson.dice_game.combat.duel.DuelTag.isDueling(sp);
+        return com.besson.dice_game.shop.TradeAccess.allowed(sp);
     }
 
     /** 给玩家发一条界面提示 */
@@ -583,7 +582,7 @@ public final class ModPayloads {
                 com.besson.dice_game.net.ChipShopPurchasePayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> {
                     if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) {
-                        com.besson.dice_game.shop.ChipShopManager.purchase(sp);
+                        com.besson.dice_game.shop.ChipShopManager.purchase(sp, payload);
                     }
                 }));
         registrar.playToServer(
@@ -591,7 +590,7 @@ public final class ModPayloads {
                 com.besson.dice_game.net.ChipShopBuyPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> {
                     if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) {
-                        com.besson.dice_game.shop.ChipShopManager.choose(sp, payload.index());
+                        com.besson.dice_game.shop.ChipShopManager.choose(sp, payload);
                     }
                 }));
         registrar.playToServer(
@@ -599,7 +598,7 @@ public final class ModPayloads {
                 com.besson.dice_game.net.ChipShopRerollPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> {
                     if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) {
-                        com.besson.dice_game.shop.ChipShopManager.reroll(sp);
+                        com.besson.dice_game.shop.ChipShopManager.reroll(sp, payload);
                     }
                 }));
         registrar.playToServer(
@@ -607,7 +606,7 @@ public final class ModPayloads {
                 com.besson.dice_game.net.ChipShopShieldPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> {
                     if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) {
-                        com.besson.dice_game.shop.ChipShopManager.shield(sp, payload.ordinal());
+                        com.besson.dice_game.shop.ChipShopManager.shield(sp, payload);
                     }
                 }));
         // §134 崩溃修复：服务端让客户端关界面必须用独立的 S2C 包
@@ -618,16 +617,16 @@ public final class ModPayloads {
                 (payload, context) -> context.enqueueWork(() -> {
                     if (net.neoforged.fml.loading.FMLEnvironment.dist
                             == net.neoforged.api.distmarker.Dist.CLIENT) {
-                        com.besson.dice_game.client.shop.ChipShopScreen.closeFromServer();
+                        com.besson.dice_game.client.shop.ChipShopScreen.closeFromServer(payload.sessionId());
                     }
                 }));
-        // §91：筹码商店关界面 → 作废会话，否则地块链会「等界面」卡到 45 秒会话过期
+        // 筹码界面关闭后释放地块队列，已付货架的领取期限由服务端管理。
         registrar.playToServer(
                 com.besson.dice_game.net.ChipShopClosePayload.TYPE,
                 com.besson.dice_game.net.ChipShopClosePayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> {
                     if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) {
-                        com.besson.dice_game.shop.ChipShopManager.close(sp);
+                        com.besson.dice_game.shop.ChipShopManager.close(sp, payload);
                     }
                 }));
         registrar.playToServer(
@@ -660,7 +659,7 @@ public final class ModPayloads {
                 com.besson.dice_game.net.ShopBuyPayload.TYPE,
                 com.besson.dice_game.net.ShopBuyPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> {
-                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) {
+                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp && canMutateOutOfDuel(sp)) {
                         com.besson.dice_game.shop.ShopManager.buy(sp, payload.sessionId(), payload.slot());
                     }
                 }));
@@ -677,7 +676,7 @@ public final class ModPayloads {
                 com.besson.dice_game.net.TransferPayload.TYPE,
                 com.besson.dice_game.net.TransferPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> {
-                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) {
+                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp && canMutateOutOfDuel(sp)) {
                         com.besson.dice_game.shop.ShopManager.transfer(
                                 sp, payload.target(), payload.amount());
                     }
@@ -687,7 +686,7 @@ public final class ModPayloads {
                 com.besson.dice_game.net.StoreCoinPayload.TYPE,
                 com.besson.dice_game.net.StoreCoinPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> {
-                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) {
+                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp && canMutateOutOfDuel(sp)) {
                         com.besson.dice_game.shop.ShopManager.storeToBankCard(sp, payload.amount());
                     }
                 }));
@@ -705,7 +704,7 @@ public final class ModPayloads {
                 com.besson.dice_game.net.LotteryBuyPayload.TYPE,
                 com.besson.dice_game.net.LotteryBuyPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> {
-                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) {
+                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp && canMutateOutOfDuel(sp)) {
                         com.besson.dice_game.lottery.Lottery.buy(sp, payload.count());
                     }
                 }));
@@ -868,8 +867,7 @@ public final class ModPayloads {
                 (payload, context) -> context.enqueueWork(() -> {
                     if (net.neoforged.fml.loading.FMLEnvironment.dist
                             == net.neoforged.api.distmarker.Dist.CLIENT) {
-                        com.besson.dice_game.client.dice.DiceRollAnimation.begin(
-                                payload.value(), payload.second(), payload.diceStack());
+                        com.besson.dice_game.client.dice.DiceRollAnimation.begin(payload);
                     }
                 }));
     }
@@ -895,9 +893,9 @@ public final class ModPayloads {
                     }
                     if (!canMutateOutOfDuel(sp)) {
                         if (!sp.isRemoved()) {
-                            String msg = com.besson.dice_game.combat.duel.DuelTag.isDueling(sp)
-                                    ? "决斗中无法操作词条工坊"
-                                    : "当前状态无法操作词条工坊";
+                            Component msg = Component.translatable(com.besson.dice_game.combat.duel.DuelTag.isDueling(sp)
+                                    ? "gui.dice_game.workshop.access.duel"
+                                    : "gui.dice_game.workshop.access.unavailable");
                             net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp,
                                     new AffixWorkshopResultPayload(
                                             false, msg,
@@ -909,7 +907,7 @@ public final class ModPayloads {
                     if (activeMode == null) {
                         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp,
                                 new AffixWorkshopResultPayload(
-                                        false, "请先通过书店或重铸台打开界面",
+                                        false, Component.translatable("gui.dice_game.workshop.access.open_first"),
                                         com.besson.dice_game.data.Coins.get(sp), false));
                         return;
                     }
@@ -919,7 +917,7 @@ public final class ModPayloads {
                             && op != AffixWorkshopActionPayload.OP_ATTACH) {
                         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp,
                                 new AffixWorkshopResultPayload(
-                                        false, "书店仅支持附加词条",
+                                        false, Component.translatable("gui.dice_game.workshop.access.bookstore"),
                                         com.besson.dice_game.data.Coins.get(sp), false));
                         return;
                     }
@@ -928,7 +926,7 @@ public final class ModPayloads {
                             && op != AffixWorkshopActionPayload.OP_TOGGLE_LOCK) {
                         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp,
                                 new AffixWorkshopResultPayload(
-                                        false, "重铸台仅支持锁定与刷新词条",
+                                        false, Component.translatable("gui.dice_game.workshop.access.reforge"),
                                         com.besson.dice_game.data.Coins.get(sp), false));
                         return;
                     }
@@ -957,14 +955,14 @@ public final class ModPayloads {
                                 com.besson.dice_game.affix.ChipRefineService.execute(
                                         sp, payload.targetSlot(), payload.feederSlots(), payload.insured());
                         default -> new com.besson.dice_game.affix.AffixRoller.OpResult(
-                                false, "未知工坊操作",
+                                false, Component.translatable("gui.dice_game.workshop.access.unknown"),
                                 com.besson.dice_game.data.Coins.get(sp), false);
                     };
                     if (result != null) {
                         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp,
                                 new AffixWorkshopResultPayload(
                                         result.ok(),
-                                        result.message() == null ? "" : result.message(),
+                                        result.message(),
                                         result.newCoins(),
                                         result.highlightSuccess()));
                     }
@@ -999,20 +997,8 @@ public final class ModPayloads {
                     if (!(context.player() instanceof net.minecraft.server.level.ServerPlayer sp)) {
                         return;
                     }
-                    CardCraftResultPayload res;
-                    if (!canMutateOutOfDuel(sp)) {
-                        if (sp.isRemoved()) {
-                            return;
-                        }
-                        String msg = com.besson.dice_game.combat.duel.DuelTag.isDueling(sp)
-                                ? "决斗中无法使用合成屋"
-                                : "当前状态无法使用合成屋";
-                        res = new CardCraftResultPayload(false, msg, payload.cardId(),
-                                com.besson.dice_game.data.Coins.get(sp));
-                    } else {
-                        res = com.besson.dice_game.card.CardCraftService.craft(sp, payload.cardId());
-                    }
-                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp, res);
+                    // 关闭不受交易状态限制，制作由服务端统一检查并返回对应流水号的结果。
+                    com.besson.dice_game.card.CardCraftService.handle(sp, payload);
                 }));
         registrar.playToClient(
                 com.besson.dice_game.net.CardCraftResultPayload.TYPE,

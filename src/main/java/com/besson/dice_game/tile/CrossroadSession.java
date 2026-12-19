@@ -21,8 +21,8 @@ import com.besson.dice_game.event.TileEvents;
  * <p><b>2026-10-31 加固</b>：</p>
  * <ul>
  *   <li>连投时新岔路<b>排队</b>而不是覆盖上一轮（以前 0.5 秒冷却 + 2 秒演出，几乎必然踩到）；</li>
- *   <li>「一直不选」有 30 秒兜底：自动选第一项，不会把玩家永久卡在岔路；</li>
- *   <li>「一直不 ack」有 5 秒兜底：服务端自己推进一格，动画卡住也不会让整条链停摆。</li>
+ *   <li>岔路选择超时自动选第一项。</li>
+ *   <li>地块动画缺少回执时，5 秒后服务端代为确认。界面交互有自己的期限，动画超时不能跳过交互。</li>
  * </ul>
  *
  * <p>线程：只在服务端线程读写，HashMap 即可。</p>
@@ -33,7 +33,7 @@ public final class CrossroadSession {
     private record Options(List<List<TileEffect>> groups, long deadline) {
     }
 
-    /** 正在播放动画、尚未结算的地块（stepId 客户端回执要对上） */
+    /** 已下发图标、尚未执行的地块。deadline 为 0 表示已收到回执，等待交互结束。 */
     private record Current(TileEffect effect, long deadline, long stepId) {
     }
 
@@ -41,7 +41,7 @@ public final class CrossroadSession {
     private static final Map<UUID, Options> PENDING = new HashMap<>();
     /** 玩家 → 排队等待的岔路（连投时） */
     private static final Map<UUID, Deque<Options>> WAITING = new HashMap<>();
-    /** 玩家 → 待依次结算的地块队列 */
+    /** 从选路到最后一格交互结束一直保留。没有 CURRENT 时表示暂停在两格之间。 */
     private static final Map<UUID, Deque<TileEffect>> SEQUENCE = new HashMap<>();
     /** 玩家 → 正在播放动画的地块 */
     private static final Map<UUID, Current> CURRENT = new HashMap<>();
@@ -71,7 +71,7 @@ public final class CrossroadSession {
     }
 
     public static void start(ServerPlayer player, List<List<TileEffect>> options) {
-        Options opt = new Options(options, player.level().getGameTime() + PICK_TIMEOUT_TICKS);
+        Options opt = new Options(options, 0L);
         UUID id = player.getUUID();
         // 连投：上一轮「还没选」或「还在逐个结算」都排队，绝不覆盖
         if (PENDING.containsKey(id) || SEQUENCE.containsKey(id) || CURRENT.containsKey(id)) {
@@ -80,13 +80,21 @@ public final class CrossroadSession {
             DiceGameMod.LOGGER.info("[地块] 上一轮岔路还没播完，新的排队（队列 {}）", waiting.size());
             return;
         }
+        if (TileApplyQueue.interactionBusy(player)) {
+            TileApplyQueue.whenIdle(player, () -> start(player, options));
+            return;
+        }
         send(player, opt);
     }
 
     private static void send(ServerPlayer player, Options opt) {
         // §89：先把「不会触发」的格子剔掉，再下发给客户端——屏幕上看到的就是真正会结算的
-        Options fixed = filter(withBarrier(player, opt));
-        PENDING.put(player.getUUID(), fixed);
+        // 排队期间不消耗下一组的选择时间。
+        Options shown = new Options(opt.groups(), player.level().getGameTime() + PICK_TIMEOUT_TICKS);
+        // 保存完整路线以统计实际骰点，只给客户端展示会触发的格子。
+        Options routes = withBarrier(player, shown);
+        PENDING.put(player.getUUID(), routes);
+        Options fixed = filter(routes);
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
                 new CrossroadPayload(encode(fixed.groups()) + ";" + barrierOption(player, fixed)));
     }
@@ -176,7 +184,7 @@ public final class CrossroadSession {
     }
 
     public static boolean hasPending() {
-        return !PENDING.isEmpty() || !CURRENT.isEmpty() || !WAITING.isEmpty()
+        return !PENDING.isEmpty() || !SEQUENCE.isEmpty() || !WAITING.isEmpty()
                 || !EVENT_PENDING.isEmpty();
     }
 
@@ -248,7 +256,8 @@ public final class CrossroadSession {
             return;
         }
         int safe = index;
-        List<TileEffect> chosen = opt.groups().get(safe);
+        TileResolver.recordPath(player, opt.groups().get(safe));
+        List<TileEffect> chosen = filter(opt).groups().get(safe);
         // 第 4 条：路障地块若不在玩家选的这条路上，说明他绕开了 → 该路障作废
         DiceMods.Spot spot = DiceMods.nearestBarrier(player);
         if (spot != null) {
@@ -275,7 +284,7 @@ public final class CrossroadSession {
         SEQUENCE.put(player.getUUID(), new ArrayDeque<>(chosen));
         DiceGameMod.LOGGER.info("[地块] 岔路选择 {} → 共 {} 个地块，逐个结算",
                 safe + 1, chosen.size());
-        advance(player);
+        showNext(player, player.level().getGameTime());
     }
 
     /**
@@ -296,31 +305,28 @@ public final class CrossroadSession {
                     stepId, current.stepId());
             return;
         }
-        advance(player, stepId);
+        applyOrWait(player, current, player.level().getGameTime());
     }
 
-    private static void advance(ServerPlayer player) {
-        advance(player, -1L);
-    }
-
-    /** @param expectStepId {@code -1} 表示服务端自身推进（超时兜底 / 刚选完），不做步号校验 */
-    private static void advance(ServerPlayer player, long expectStepId) {
+    private static void applyOrWait(ServerPlayer player, Current current, long now) {
+        // 图标下发后也可能有别的界面打开。记住有效回执，保留原步号和效果。
         UUID id = player.getUUID();
-
-        Current finished = CURRENT.remove(id);
-        if (finished != null && expectStepId >= 0L && finished.stepId() != expectStepId) {
-            CURRENT.put(id, finished);   // 不是这一步的回执：放回去，什么都不做
+        if (TileApplyQueue.interactionBusy(player)) {
+            if (current.deadline() != 0L) CURRENT.put(id, new Current(current.effect(), 0L, current.stepId()));
             return;
         }
-        if (finished != null) {
-            // C2（Bug 2/5）：抽奖格（原「保障点」）不再询问「继续移动 / 停留」，
-            // 它和商店、筹码一样只是普通的界面类地块，直接执行 Lottery.open。
-            TileEffects.Outcome outcome = TileEffects.apply(player, finished.effect());
-            if (outcome != null && outcome.reroll()) {
-                com.besson.dice_game.dice.DiceItem.rerollAfterApply(player, 1, 0);
-            }
+        CURRENT.remove(id);
+        TileEffects.Outcome outcome = TileEffects.apply(player, current.effect());
+        if (outcome != null && outcome.reroll()) {
+            com.besson.dice_game.dice.DiceItem.rerollAfterApply(player, 1, 0);
         }
+        showNext(player, now);
+    }
 
+    /** 商店、抽奖等关掉之后才取下一格、发图标、开始计算这一步的回执期限。 */
+    private static void showNext(ServerPlayer player, long now) {
+        UUID id = player.getUUID();
+        if (CURRENT.containsKey(id) || TileApplyQueue.interactionBusy(player)) return;
         Deque<TileEffect> queue = SEQUENCE.get(id);
         if (queue == null) {
             finishGroup(player);
@@ -333,7 +339,7 @@ public final class CrossroadSession {
             return;
         }
         long stepId = StepTokens.next();
-        CURRENT.put(id, new Current(effect, player.level().getGameTime() + STEP_TIMEOUT_TICKS, stepId));
+        CURRENT.put(id, new Current(effect, now + STEP_TIMEOUT_TICKS, stepId));
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
                 // P0-1：传稳定 id 而不是 ordinal()。
                 new TileResultPayload(effect.label(), effect.id(), true, stepId));
@@ -358,7 +364,7 @@ public final class CrossroadSession {
      * 巡检：选择超时 / 动画 ack 超时，都由服务端代走一步，保证链条不会永久停住。
      */
     public static void sweep(MinecraftServer server, long now) {
-        if (PENDING.isEmpty() && CURRENT.isEmpty() && EVENT_PENDING.isEmpty()) {
+        if (!hasPending()) {
             return;
         }
         // 0) 事件二选一（麻烦侦探主动）一直没选 → 自动选第一项，与岔路口同一兜底口径
@@ -405,29 +411,26 @@ public final class CrossroadSession {
                 pick(player, 0);
             }
         }
-        // 2) 地块动画一直没 ack → 服务端推进一格
-        List<UUID> stalled = null;
-        for (Map.Entry<UUID, Current> entry : CURRENT.entrySet()) {
-            if (entry.getValue().deadline() <= now) {
-                if (stalled == null) {
-                    stalled = new ArrayList<>();
-                }
-                stalled.add(entry.getKey());
-            }
+        // 2) 包括尚未发下一张图标的暂停序列。推进可能结束整组，遍历快照。
+        for (UUID id : new ArrayList<>(SEQUENCE.keySet())) {
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player == null) clear(id);
+            else tickSequence(player, now);
         }
-        if (stalled != null) {
-            for (UUID id : stalled) {
-                ServerPlayer player = server.getPlayerList().getPlayer(id);
-                if (player == null) {
-                    clear(id);
-                    continue;
-                }
-                DiceGameMod.LOGGER.warn("[地块] 动画 ack 超时，服务端推进一格");
-                Current current = CURRENT.get(id);
-                if (current != null) {
-                    next(player, current.stepId());   // 拿当前步号：等价于「服务端替客户端确认」
-                }
+    }
+
+    /** 每个玩家每 tick 最多确认一格。动画超时和正常回执都要等界面空闲。 */
+    public static void tickSequence(ServerPlayer player, long now) {
+        UUID id = player.getUUID();
+        if (!SEQUENCE.containsKey(id)) return;
+        Current current = CURRENT.get(id);
+        if (current == null) {
+            showNext(player, now);
+        } else if (current.deadline() <= now) {
+            if (current.deadline() != 0L) {
+                DiceGameMod.LOGGER.warn("[地块] 动画 ack 超时，服务端确认该格");
             }
+            applyOrWait(player, current, now);
         }
     }
 
@@ -440,6 +443,12 @@ public final class CrossroadSession {
         EVENT_PENDING.remove(id);
     }
 
+    /** 真正占用界面的选路或事件二选一，不含支线自己的动画和暂停队列。 */
+    static boolean isChoosing(ServerPlayer player) {
+        UUID id = player.getUUID();
+        return PENDING.containsKey(id) || EVENT_PENDING.containsKey(id);
+    }
+
     /**
      * §95：这个玩家是不是正卡在岔路这一环（等着选、或者岔路动画还在播）。
      *
@@ -448,7 +457,7 @@ public final class CrossroadSession {
      */
     public static boolean isWaiting(ServerPlayer player) {
         UUID id = player.getUUID();
-        return PENDING.containsKey(id) || WAITING.containsKey(id) || CURRENT.containsKey(id);
+        return isChoosing(player) || WAITING.containsKey(id) || SEQUENCE.containsKey(id);
     }
 
     /** 关服 / 换存档时清空全部（静态表不能跨世界残留） */

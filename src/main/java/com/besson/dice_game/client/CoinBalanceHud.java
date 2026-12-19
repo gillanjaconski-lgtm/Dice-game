@@ -5,6 +5,8 @@ import com.besson.dice_game.client.render.CoinAmountRenderer;
 import com.besson.dice_game.net.CoinStatePayload;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.EffectRenderingInventoryScreen;
+import net.neoforged.neoforge.client.extensions.common.IClientMobEffectExtensions;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -50,8 +52,27 @@ public final class CoinBalanceHud {
             String text = popupText(balance, CoinPopupState.amount());
             int width = CoinAmountRenderer.width(font, text);
             int popupRight = right + (int) Math.round(CoinPopupState.slideOffset(width));
-            CoinAmountRenderer.drawAmountRight(graphics, font, popupRight, 24, text);
+            CoinAmountRenderer.drawAmountRight(graphics, font, popupRight, popupCenterY(mc), text);
         }
+    }
+
+    // 与原版 Gui.renderEffects 同步。减益固定在第二行，即使第一行没有增益。
+    static int popupCenterY(Minecraft mc) {
+        if (mc.screen instanceof EffectRenderingInventoryScreen<?> inventory && inventory.canSeeEffects()) {
+            return 24;
+        }
+        int bottom = mc.isDemo() ? 15 : 0;
+        for (var effect : mc.player.getActiveEffects()) {
+            if (!effect.showIcon() || !IClientMobEffectExtensions.of(effect).isVisibleInGui(effect)) {
+                continue;
+            }
+            boolean beneficial = effect.getEffect().value().isBeneficial();
+            bottom = (mc.isDemo() ? 15 : 0) + 1 + 24 + (beneficial ? 0 : 26);
+            if (!beneficial) {
+                break;
+            }
+        }
+        return Math.max(24, bottom + 4 + CoinAmountRenderer.ICON_SIZE / 2);
     }
 
     @SubscribeEvent

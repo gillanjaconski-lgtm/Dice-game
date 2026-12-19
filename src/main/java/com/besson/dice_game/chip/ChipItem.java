@@ -33,7 +33,7 @@ public class ChipItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip,
                                   TooltipFlag flag) {
         ChipSystem system = def.system();
-        String sys = system == ChipSystem.NONE ? "无体系" : system.label();
+        String sys = ChipText.systemName(system);
         // 企划 2026-11-10 §7：不显示品质，点数改用「●」表示，数量 = 占用点数。
         // 2026-11-16：品质系统已移除，点数符号颜色改随「体系」（system.color()）。
         MutableComponent line = Component.literal(sys + " ")

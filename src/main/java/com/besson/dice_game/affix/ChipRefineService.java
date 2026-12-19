@@ -1,5 +1,7 @@
 package com.besson.dice_game.affix;
 
+import static com.besson.dice_game.affix.AffixRoller.resultMessage;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -11,9 +13,9 @@ import com.besson.dice_game.chip.ChipDef;
 import com.besson.dice_game.chip.ChipDefs;
 import com.besson.dice_game.chip.ChipItem;
 import com.besson.dice_game.chip.ChipSystem;
-import com.besson.dice_game.chip.ChipText;
 import com.besson.dice_game.data.Coins;
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Inventory;
@@ -40,7 +42,7 @@ public final class ChipRefineService {
      */
     public record Preview(
             boolean valid,
-            String reason,
+            Component reason,
             int fromStar,
             int toStar,
             int sameSysPct,
@@ -69,11 +71,12 @@ public final class ChipRefineService {
      */
     public static Preview preview(@Nullable ChipDef core, @Nullable List<ChipDef> feeders, boolean insured) {
         if (core == null) {
-            return new Preview(false, "请先放入核心筹码", 0, 0, 0, 0, 0, 0, 0, 0);
+            return new Preview(false, resultMessage("chip.select_core"), 0, 0, 0, 0, 0, 0, 0, 0);
         }
         int fromStar = core.cost();
         if (fromStar < 1) {
-            return new Preview(false, "该筹码星级无效，无法精炼", fromStar, fromStar, 0, 0, 0, 0, 0, 0);
+            return new Preview(false, Component.translatable("gui.dice_game.workshop.chip.invalid"),
+                    fromStar, fromStar, 0, 0, 0, 0, 0, 0);
         }
 
         int feederCount = feeders == null ? 0 : Math.min(MAX_FEEDERS, feeders.size());
@@ -136,7 +139,7 @@ public final class ChipRefineService {
         if (fromStar >= CURRENT_MAX_STAR) {
             return new Preview(
                     false,
-                    "当前最高 3★，暂不可继续精炼",
+                    Component.translatable("gui.dice_game.workshop.chip.max", CURRENT_MAX_STAR),
                     fromStar,
                     fromStar + 1,
                     sameSysPct,
@@ -149,7 +152,7 @@ public final class ChipRefineService {
 
         return new Preview(
                 true,
-                insured ? "已启用保险金：失败时保留原核心筹码" : "",
+                insured ? Component.translatable("gui.dice_game.workshop.chip.insure_hint") : Component.empty(),
                 fromStar,
                 fromStar + 1,
                 sameSysPct,
@@ -168,18 +171,18 @@ public final class ChipRefineService {
                                                @Nullable List<Integer> feederSlots,
                                                boolean insured) {
         if (sp == null) {
-            return new AffixRoller.OpResult(false, "玩家状态无效", 0, false);
+            return new AffixRoller.OpResult(false, resultMessage("chip.invalid_player"), 0, false);
         }
         Inventory inv = sp.getInventory();
         if (coreSlot < 0 || coreSlot >= inv.getContainerSize()) {
-            return new AffixRoller.OpResult(false, "核心筹码槽位无效", Coins.get(sp), false);
+            return AffixRoller.fail(sp, resultMessage("chip.core_slot"));
         }
         ItemStack coreStack = inv.getItem(coreSlot);
         if (coreStack.isEmpty() || !(coreStack.getItem() instanceof ChipItem coreItem)) {
-            return new AffixRoller.OpResult(false, "请放入有效的核心筹码", Coins.get(sp), false);
+            return AffixRoller.fail(sp, resultMessage("chip.select_core"));
         }
         if (coreStack.getCount() != 1) {
-            return new AffixRoller.OpResult(false, "核心筹码须为单个物品，不可异常堆叠", Coins.get(sp), false);
+            return AffixRoller.fail(sp, resultMessage("chip.core_stack"));
         }
         ChipDef coreDef = coreItem.def();
 
@@ -190,21 +193,21 @@ public final class ChipRefineService {
 
         if (feederSlots != null) {
             if (feederSlots.size() > MAX_FEEDERS) {
-                return new AffixRoller.OpResult(false, "最多放入 3 枚副筹垫槽", Coins.get(sp), false);
+                return AffixRoller.fail(sp, resultMessage("chip.feeder_limit", MAX_FEEDERS));
             }
             for (Integer slot : feederSlots) {
                 if (slot == null || slot < 0 || slot >= inv.getContainerSize()) {
-                    return new AffixRoller.OpResult(false, "副筹槽位无效", Coins.get(sp), false);
+                    return AffixRoller.fail(sp, resultMessage("chip.feeder_slot"));
                 }
                 if (!seenSlots.add(slot)) {
-                    return new AffixRoller.OpResult(false, "不可重复选择同一背包槽位", Coins.get(sp), false);
+                    return AffixRoller.fail(sp, resultMessage("chip.duplicate_slot"));
                 }
                 ItemStack fStack = inv.getItem(slot);
                 if (fStack.isEmpty() || !(fStack.getItem() instanceof ChipItem fItem)) {
-                    return new AffixRoller.OpResult(false, "副筹槽中必须为有效筹码", Coins.get(sp), false);
+                    return AffixRoller.fail(sp, resultMessage("chip.select_feeder"));
                 }
                 if (fStack.getCount() != 1) {
-                    return new AffixRoller.OpResult(false, "副筹须为单个物品，不可异常堆叠", Coins.get(sp), false);
+                    return AffixRoller.fail(sp, resultMessage("chip.feeder_stack"));
                 }
                 cleanFeederSlots.add(slot);
                 feederDefs.add(fItem.def());
@@ -213,23 +216,17 @@ public final class ChipRefineService {
 
         Preview pv = preview(coreDef, feederDefs, insured);
         if (!pv.valid()) {
-            return new AffixRoller.OpResult(false, pv.reason(), Coins.get(sp), false);
+            return AffixRoller.fail(sp, pv.reason());
         }
 
         int totalCost = pv.totalCoins(insured);
         if (!Coins.canPay(sp, totalCost)) {
-            String msg = Coins.isQueen(sp)
-                    ? "已达负债上限（" + Coins.QUEEN_FLOOR + " 金币），无法支付 " + totalCost + " 金币"
-                    : "金币不足（需要 " + totalCost + " 金币）";
-            return new AffixRoller.OpResult(false, msg, Coins.get(sp), false);
+            return AffixRoller.fail(sp, AffixRoller.insufficientCoinsMsg(sp, totalCost));
         }
 
         // 扣金币 + 必定消耗全部垫筹（按统一超额支付口径）
         if (!Coins.pay(sp, totalCost)) {
-            String msg = Coins.isQueen(sp)
-                    ? "已达负债上限（" + Coins.QUEEN_FLOOR + " 金币），无法支付 " + totalCost + " 金币"
-                    : "金币不足（需要 " + totalCost + " 金币）";
-            return new AffixRoller.OpResult(false, msg, Coins.get(sp), false);
+            return AffixRoller.fail(sp, AffixRoller.insufficientCoinsMsg(sp, totalCost));
         }
         for (int fSlot : cleanFeederSlots) {
             ItemStack fStack = inv.getItem(fSlot);
@@ -253,7 +250,7 @@ public final class ChipRefineService {
             replaceCore(inv, coreSlot, result, savedAffixes);
             AffixRoller.syncInventory(sp);
             return new AffixRoller.OpResult(true,
-                    "精炼成功（同体系升星）！获得 " + pv.toStar() + "★ " + chipDisplayName(result),
+                    resultMessage("chip.upgrade_same", pv.toStar(), chipDisplayName(result)),
                     Coins.get(sp), true);
         }
         if (roll < diffBound) {
@@ -261,16 +258,14 @@ public final class ChipRefineService {
             replaceCore(inv, coreSlot, result, savedAffixes);
             AffixRoller.syncInventory(sp);
             return new AffixRoller.OpResult(true,
-                    "精炼成功（异体系升星）！获得 " + pv.toStar() + "★ " + chipDisplayName(result),
+                    resultMessage("chip.upgrade_other", pv.toStar(), chipDisplayName(result)),
                     Coins.get(sp), true);
         }
 
         // 精炼失败分支
         if (insured) {
             AffixRoller.syncInventory(sp);
-            return new AffixRoller.OpResult(true,
-                    "精炼失败！保险金生效，原核心筹码完好保留",
-                    Coins.get(sp), false);
+            return new AffixRoller.OpResult(true, resultMessage("chip.protected"), Coins.get(sp), false);
         }
 
         int failStar = Math.max(1, pv.fromStar() - 1);
@@ -279,11 +274,13 @@ public final class ChipRefineService {
         replaceCore(inv, coreSlot, result, savedAffixes);
         AffixRoller.syncInventory(sp);
 
-        String tag = sameSysFail ? "同体系" : "转体系";
-        String change = failStar < pv.fromStar() ? "降级" : "重铸";
-        return new AffixRoller.OpResult(true,
-                "精炼失败（" + tag + change + "）！核心筹码变为 " + failStar + "★ " + chipDisplayName(result),
-                Coins.get(sp), false);
+        Component name = chipDisplayName(result);
+        Component message = failStar < pv.fromStar()
+                ? (sameSysFail ? resultMessage("chip.downgrade_same", failStar, name)
+                               : resultMessage("chip.downgrade_other", failStar, name))
+                : (sameSysFail ? resultMessage("chip.reroll_same", failStar, name)
+                               : resultMessage("chip.reroll_other", failStar, name));
+        return new AffixRoller.OpResult(true, message, Coins.get(sp), false);
     }
 
     private static int baseFee(int fromStar) {
@@ -357,8 +354,7 @@ public final class ChipRefineService {
         inv.setItem(coreSlot, out);
     }
 
-    private static String chipDisplayName(ChipDef def) {
-        String resolved = ChipText.resolve(def.label());
-        return resolved.isEmpty() ? def.id() : resolved;
+    private static Component chipDisplayName(ChipDef def) {
+        return Component.translatableWithFallback(def.label(), def.id());
     }
 }

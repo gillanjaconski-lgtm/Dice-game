@@ -48,10 +48,11 @@ import net.minecraft.resources.ResourceLocation;
  * @param playerAtk 服务端权威攻击力
  * @param playerDef 服务端权威护甲防御
  * @param playerHp  服务端权威最大生命值
+ * @param plateProgress 测重压力板累计骰点余数（0..7），-1 表示未装备
  */
 public record ChipLayerPayload(int heal, int bounty, int charge, int block, int blockCap,
                                int counter, Map<String, Integer> seals, boolean hurry,
-                               int playerAtk, int playerDef, int playerHp)
+                               int playerAtk, int playerDef, int playerHp, int plateProgress)
         implements CustomPacketPayload {
 
     public static final Type<ChipLayerPayload> TYPE = new Type<>(
@@ -76,6 +77,7 @@ public record ChipLayerPayload(int heal, int bounty, int charge, int block, int 
                         buf.writeVarInt(Math.max(1, p.playerAtk()));
                         buf.writeVarInt(Math.max(0, p.playerDef()));
                         buf.writeVarInt(Math.max(1, p.playerHp()));
+                        buf.writeByte(p.plateProgress());
                     },
                     buf -> {
                         int heal = buf.readVarInt();
@@ -99,8 +101,9 @@ public record ChipLayerPayload(int heal, int bounty, int charge, int block, int 
                         int playerAtk = buf.readVarInt();
                         int playerDef = buf.readVarInt();
                         int playerHp = buf.readVarInt();
+                        int plateProgress = buf.readByte();
                         return new ChipLayerPayload(heal, bounty, charge, block, blockCap, counter,
-                                Map.copyOf(seals), hurry, playerAtk, playerDef, playerHp);
+                                Map.copyOf(seals), hurry, playerAtk, playerDef, playerHp, plateProgress);
                     });
 
     @Override

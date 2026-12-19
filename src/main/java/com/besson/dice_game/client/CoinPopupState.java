@@ -14,11 +14,11 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 public final class CoinPopupState {
 
     public static final int ENTER_TICKS = 6;
-    public static final int HOLD_TICKS = 120;
+    public static final int HOLD_TICKS = 60;
     public static final int EXIT_TICKS = 4;
 
     private static final long ENTER_NANOS = 280_000_000L;   // 0.28s 先快后慢弹出
-    private static final long HOLD_NANOS = 6_000_000_000L;  // 6.00s 定格停留（原 3s + 延长 3s）
+    private static final long HOLD_NANOS = HOLD_TICKS * 50_000_000L;  // 定格 3 秒
     private static final long EXIT_NANOS = 220_000_000L;    // 0.22s 先慢后快收回
 
     private enum Phase {

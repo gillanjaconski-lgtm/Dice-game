@@ -3,13 +3,15 @@ package com.besson.dice_game.net;
 import com.besson.dice_game.DiceGameMod;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * 服务端 -&gt; 客户端：词条工坊操作结果回包（协议 v53）。
+ * 服务端 -&gt; 客户端：工坊结果和词条名称由客户端按所选语言翻译。
  *
  * @param ok               本次操作请求是否被正常受理执行
  * @param message          顶部横幅提示文案
@@ -18,14 +20,12 @@ import net.minecraft.resources.ResourceLocation;
  */
 public record AffixWorkshopResultPayload(
         boolean ok,
-        String message,
+        Component message,
         int newCoins,
         boolean highlightSuccess) implements CustomPacketPayload {
 
-    private static final int MAX_MESSAGE_LEN = 256;
-
     public AffixWorkshopResultPayload {
-        message = message == null ? "" : message;
+        message = message == null ? Component.empty() : message;
     }
 
     public static final Type<AffixWorkshopResultPayload> TYPE = new Type<>(
@@ -34,7 +34,7 @@ public record AffixWorkshopResultPayload(
     public static final StreamCodec<RegistryFriendlyByteBuf, AffixWorkshopResultPayload> STREAM_CODEC =
             StreamCodec.composite(
                     ByteBufCodecs.BOOL, AffixWorkshopResultPayload::ok,
-                    ByteBufCodecs.stringUtf8(MAX_MESSAGE_LEN), AffixWorkshopResultPayload::message,
+                    ComponentSerialization.STREAM_CODEC, AffixWorkshopResultPayload::message,
                     ByteBufCodecs.VAR_INT, AffixWorkshopResultPayload::newCoins,
                     ByteBufCodecs.BOOL, AffixWorkshopResultPayload::highlightSuccess,
                     AffixWorkshopResultPayload::new);

@@ -280,6 +280,11 @@ public final class ArenaFreeze {
                     && entity.getY() < (double) (entity.level().getMinBuildHeight() - 64)) {
                 return;
             }
+            // 取消实体 tick 也停掉了 LivingEntity.baseTick 的受击冷却。按原版每 tick 递减一次，
+            // 否则进场前的 lastHurt 会一直抵扣主攻击，主攻击又会一直抵扣后续追击。
+            if (!entity.level().isClientSide() && entity instanceof LivingEntity living && living.invulnerableTime > 0) {
+                living.invulnerableTime--;
+            }
             event.setCanceled(true);
         }
     }

@@ -113,7 +113,7 @@ public final class ChipHooks {
      * 才能让第二段生效。搬过来之后 {@code ChipAbilities} 里那段 S4E_POST 已删除，
      * 否则会双计。</p>
      *
-     * <p><b>枪口补偿器</b>（{@code gen_muzzle}）：效果牌伤害 +2，固定值、不依赖护甲/标记，
+     * <p><b>箭矢</b>（{@code gen_muzzle}）：效果牌伤害 +4，固定值、不依赖护甲/标记，
      * 排在最前面，与护甲/标记类加成叠加。守卫条件是 {@code cardId != null}，即只在
      * 「正在结算一张效果牌」时生效。因为本方法是效果牌伤害的唯一出口
      * （{@code EffectCards.hit} → 这里），所以只影响效果牌，不影响战斗牌、
@@ -133,10 +133,10 @@ public final class ChipHooks {
         // 标记层数快照必须在任何加成/伤害落地之前取（狙击枪的 +层数伤害也读它，
         // 但那一处读实时值是对的：它算的是「这一刀本身的加成」）。
         int preMark = Marks.layers(target);
-        // 枪口补偿器：效果牌伤害 +2（固定值，不吃护甲/标记等条件）
+        // 箭矢每次命中固定加 4，不吃护甲或标记等条件。
         // cardId != null 才生效 —— 只对「效果牌结算」这一路加成，技能/决斗伤害不走这里
         if (cardId != null && ChipLoadout.equippedIds(player).contains("gen_muzzle")) {
-            dmg += 2;
+            dmg += 4;
         }
         // role_03 忍者 · 潜能：效果牌伤害永久 +N（N 记在忍者那张技能卡的印记组件上）。
         // 加在这里而不是别处，是因为本方法是效果牌伤害的<b>唯一出口</b>：

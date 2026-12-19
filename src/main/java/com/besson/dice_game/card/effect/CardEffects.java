@@ -203,46 +203,47 @@ public final class CardEffects {
                                 return true;
                             }, null);
                 }, "本维度没有其他玩家"));
-        // 对怪板砖：6 米内生物 5 星斗伤害
+        // 板砖：6 米内生物 10 星斗伤害
         register("destroy", (player, stack, defer) ->
                 EffectCards.pickEntity(player, stack, defer, "选择目标", 6.0,
                         TargetSessions.KIND_ANY, t -> {
-                            EffectCards.hit(player, t, 5);
+                            EffectCards.hit(player, t, 10);
                             EffectCards.playAt(t, DiceGameMod.SND_CARD_BRICK);
                         }));
 
-        // 对怪激光：10 米内生物 3 星斗伤害（命中处红色信标光柱 + 粗细抖动）
+        // 激光：10 米内生物 6 星斗伤害
         register("laser", (player, stack, defer) ->
                 EffectCards.pickEntity(player, stack, defer, "选择目标", 10.0,
                         TargetSessions.KIND_ANY, t -> {
-                            EffectCards.hit(player, t, 3);
+                            EffectCards.hit(player, t, 6);
                             EffectCards.playAt(t, DiceGameMod.SND_CARD_LASER);
                             EffectCards.spawnLaserBeam(t);
                         }));
 
-        // 轨道炮：8 米内生物 6 星斗伤害（命中处红色信标光柱 + 粗细抖动）
+        // 轨道炮：8 米内生物 12 星斗伤害
         register("railgun", (player, stack, defer) ->
                 EffectCards.pickEntity(player, stack, defer, "选择目标", 8.0,
                         TargetSessions.KIND_ANY, t -> {
-                            EffectCards.hit(player, t, 6);
+                            EffectCards.hit(player, t, 12);
                             EffectCards.playAt(t, DiceGameMod.SND_CARD_RAILGUN);
                             EffectCards.spawnLaserBeam(t);
                         }));
 
-        // TNT（原烟花火箭/定向爆破）：10 米内生物为中心，3 米半径 4 伤害，命中演出为原版 TNT 爆炸粒子与音效（不破坏方块）
+        // TNT：爆心和半径 3 米内的其他目标各结算一次，不破坏方块。
         register("demolition", (player, stack, defer) ->
                 EffectCards.pickEntity(player, stack, defer, "选择爆心", 10.0,
                         TargetSessions.KIND_ANY, t -> {
+                            int damage = 8;
                             for (LivingEntity e : t.level().getEntitiesOfClass(LivingEntity.class,
                                     t.getBoundingBox().inflate(3.0),
                                     e -> e != player && e != t && ArenaTargets.isHarmableBy(player, e))) {
-                                EffectCards.hit(player, e, 4);
+                                EffectCards.hit(player, e, damage);
                                 if (e instanceof ServerPlayer ep) {
                                     EffectCards.notifyTargetHit(player, ep, "demolition", true);
                                 }
                             }
                             if (ArenaTargets.isHarmableBy(player, t)) {
-                                EffectCards.hit(player, t, 4);
+                                EffectCards.hit(player, t, damage);
                                 if (t instanceof ServerPlayer tp && tp != player) {
                                     EffectCards.notifyTargetHit(player, tp, "demolition", true);
                                 }

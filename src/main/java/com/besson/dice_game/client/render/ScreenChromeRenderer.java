@@ -99,20 +99,17 @@ public final class ScreenChromeRenderer {
         return DIM_OTHER;
     }
 
-    /** 按维度资源路径返回简短中文标签。 */
+    /** 按维度资源路径返回当前语言的简短标签。 */
     public static String dimensionLabel(String dimKey) {
-        if (dimKey == null || dimKey.isEmpty()) {
-            return "主世界";
-        }
-        String lower = dimKey.toLowerCase();
-        if (lower.contains("overworld")) {
-            return "主世界";
+        String lower = dimKey == null ? "" : dimKey.toLowerCase(java.util.Locale.ROOT);
+        if (lower.isEmpty() || lower.contains("overworld")) {
+            return net.minecraft.client.resources.language.I18n.get("gui.dice_game.dimension.overworld");
         }
         if (lower.contains("nether")) {
-            return "下界";
+            return net.minecraft.client.resources.language.I18n.get("gui.dice_game.dimension.nether");
         }
         if (lower.contains("end")) {
-            return "末地";
+            return net.minecraft.client.resources.language.I18n.get("gui.dice_game.dimension.end");
         }
         int colon = dimKey.indexOf(':');
         return colon >= 0 && colon + 1 < dimKey.length() ? dimKey.substring(colon + 1) : dimKey;

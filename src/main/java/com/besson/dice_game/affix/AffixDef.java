@@ -7,6 +7,7 @@ import javax.annotation.Nullable;
 
 import com.besson.dice_game.chip.ChipSystem;
 
+import net.minecraft.network.chat.Component;
 /**
  * 词条静态定义：描述适用目标、类别（属性 / 机制）、是否仅金色、三档数值求值与中文格式化文案。
  *
@@ -33,8 +34,9 @@ public final class AffixDef {
     private final boolean goldOnly;
     @Nullable
     private final ChipSystem requiredChipSystem;
-    private final ToDoubleBiFunction<AffixTier, Float> evaluator;
     private final BiFunction<AffixTier, Float, String> formatter;
+    private final ToDoubleBiFunction<AffixTier, Float> evaluator;
+    private final BiFunction<AffixTier, Float, Object[]> componentArguments;
 
     public AffixDef(String id,
                     Target target,
@@ -42,7 +44,8 @@ public final class AffixDef {
                     boolean goldOnly,
                     ToDoubleBiFunction<AffixTier, Float> evaluator,
                     BiFunction<AffixTier, Float, String> formatter) {
-        this(id, target, category, goldOnly, null, evaluator, formatter);
+        this(id, target, category, goldOnly, null, evaluator, formatter,
+                (tier, roll) -> new Object[0]);
     }
 
     public AffixDef(String id,
@@ -52,6 +55,18 @@ public final class AffixDef {
                     @Nullable ChipSystem requiredChipSystem,
                     ToDoubleBiFunction<AffixTier, Float> evaluator,
                     BiFunction<AffixTier, Float, String> formatter) {
+        this(id, target, category, goldOnly, requiredChipSystem, evaluator, formatter,
+                (tier, roll) -> new Object[0]);
+    }
+
+    private AffixDef(String id,
+                     Target target,
+                     Category category,
+                     boolean goldOnly,
+                     @Nullable ChipSystem requiredChipSystem,
+                     ToDoubleBiFunction<AffixTier, Float> evaluator,
+                     BiFunction<AffixTier, Float, String> formatter,
+                     BiFunction<AffixTier, Float, Object[]> componentArguments) {
         this.id = id;
         this.target = target;
         this.category = category;
@@ -59,6 +74,7 @@ public final class AffixDef {
         this.requiredChipSystem = requiredChipSystem;
         this.evaluator = evaluator;
         this.formatter = formatter;
+        this.componentArguments = componentArguments;
     }
 
     public String id() {
@@ -100,7 +116,18 @@ public final class AffixDef {
         return (int) Math.round(eval(tier, roll));
     }
 
-    /** 格式化为面向玩家的中文词条文本。 */
+    /** 在客户端翻译已注册词条，未注册的定义仍使用自己的格式化器。 */
+    public Component formatComponent(AffixTier tier, float roll) {
+        AffixTier effectiveTier = goldOnly ? AffixTier.GOLD : (tier == null ? AffixTier.BLUE : tier);
+        float clampedRoll = clampRoll(roll);
+        if (AffixRegistry.byId(id) != this) {
+            return Component.literal(formatter.apply(effectiveTier, clampedRoll));
+        }
+        return Component.translatable(AffixRegistry.TRANSLATION_KEY_PREFIX + id,
+                componentArguments.apply(effectiveTier, clampedRoll));
+    }
+
+    /** 保留管理命令使用的原始中文格式。 */
     public String formatText(AffixTier tier, float roll) {
         AffixTier effectiveTier = goldOnly ? AffixTier.GOLD : (tier == null ? AffixTier.BLUE : tier);
         float clampedRoll = clampRoll(roll);
@@ -158,12 +185,16 @@ public final class AffixDef {
                 target,
                 category,
                 false,
+                null,
                 (tier, roll) -> pickInt(tier, roll, bMin, bMax, pMin, pMax, gMin, gMax),
                 (tier, roll) -> String.format(formatTemplate,
-                        pickInt(tier, roll, bMin, bMax, pMin, pMax, gMin, gMax)));
+                        pickInt(tier, roll, bMin, bMax, pMin, pMax, gMin, gMax)),
+                (tier, roll) -> new Object[] {
+                        pickInt(tier, roll, bMin, bMax, pMin, pMax, gMin, gMax)
+                });
     }
 
-    /** 百分比数值型三档词条工厂：区间以整数百分数传入（如 3..26），eval 返回小数（0.03..0.26）。 */
+    /** 百分比数值型三档词条工厂：区间以整数百分数传入，eval 返回小数比例。 */
     public static AffixDef pctTiered(String id, Target target, Category category,
                                      int bMinPct, int bMaxPct,
                                      int pMinPct, int pMaxPct,
@@ -174,9 +205,13 @@ public final class AffixDef {
                 target,
                 category,
                 false,
+                null,
                 (tier, roll) -> pickInt(tier, roll, bMinPct, bMaxPct, pMinPct, pMaxPct, gMinPct, gMaxPct) / 100.0D,
                 (tier, roll) -> String.format(formatTemplate,
-                        pickInt(tier, roll, bMinPct, bMaxPct, pMinPct, pMaxPct, gMinPct, gMaxPct)));
+                        pickInt(tier, roll, bMinPct, bMaxPct, pMinPct, pMaxPct, gMinPct, gMaxPct)),
+                (tier, roll) -> new Object[] {
+                        pickInt(tier, roll, bMinPct, bMaxPct, pMinPct, pMaxPct, gMinPct, gMaxPct)
+                });
     }
 
     /** 固定值机制型词条工厂（可用于金色专属机制或固定数值三档机制）。 */

@@ -30,6 +30,9 @@ public final class AffixRegistry {
     public static final String WUXING_WOOD  = "chip_wuxing_wood";
     public static final String WUXING_EARTH = "chip_wuxing_earth";
 
+    /** 词条描述使用固定前缀和已有词条 ID 组成语言键。 */
+    static final String TRANSLATION_KEY_PREFIX = "affix.dice_game.";
+
     private static final Map<String, AffixDef> BY_ID = new LinkedHashMap<>(48);
     private static final List<AffixDef> CHIP_AFFIXES = new ArrayList<>(22);
     private static final List<AffixDef> CARD_AFFIXES = new ArrayList<>(14);

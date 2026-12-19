@@ -80,19 +80,13 @@ public class DiceItem extends Item {
                 return true;
             }
         }
-        return false;
+        return player instanceof ServerPlayer sp && SharedItemCooldowns.restoreDice(sp);
     }
 
     private static void addSharedCooldown(ServerPlayer sp) {
         int ticks = com.besson.dice_game.Config.i(
                 com.besson.dice_game.Config.DICE_COOLDOWN_TICKS, COOLDOWN_TICKS);
-        var cooldowns = sp.getCooldowns();
-        // 冷却按注册物品对象记录，普通骰和头骰都同步写入，即使玩家只持有其中一种。
-        for (Item item : BuiltInRegistries.ITEM) {
-            if (item instanceof DiceItem) {
-                cooldowns.addCooldown(item, ticks);
-            }
-        }
+        SharedItemCooldowns.startDice(sp, ticks);
     }
 
     /** 沿用主手语义的掷骰入口。 */
@@ -156,6 +150,8 @@ public class DiceItem extends Item {
         DiceGameMod.LOGGER.info("[骰子-中间] 基础值={} 第二骰={} total={} remote={}",
                 value, second, total, remote);
         // §135：技能卡的「骰点结果 +N」（定骰不吃这个加成，用户 m13863）
+        // 演出单独保留升级词条的原值，不能用封顶后的 total 反推，也不混入主动技能和路障。
+        int skillBonus = 0;
         if (!remote) {
             int role = com.besson.dice_game.data.RoleState.roleIndex(sp);
             if (role > 0) {
@@ -163,6 +159,7 @@ public class DiceItem extends Item {
                 int extra = com.besson.dice_game.config.Skills
                         .totals(com.besson.dice_game.config.Skills.kindOf(role), level).diceBonus();
                 if (extra > 0) {
+                    skillBonus = extra;
                     total = Math.min(MAX_VALUE, total + extra);
                     DiceGameMod.LOGGER.info("[骰子-中间] 技能骰点 +{}（role={} lv={}）→ total={}",
                             extra, role, level, total);
@@ -210,11 +207,14 @@ public class DiceItem extends Item {
 
         ItemStack visualDice = held.getItem() instanceof DiceItem ? held.copyWithCount(1) : ItemStack.EMPTY;
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp,
-                new DiceRollPayload(value, second, visualDice));
+                new DiceRollPayload(value, second, visualDice, skillBonus, total));
         if (second > 0) {
-            sp.displayClientMessage(
-                    Component.translatable("text.dice_game.double_dice", value, second, total),
-                    true);
+            int sum = value + second;
+            var message = Component.translatable("text.dice_game.double_dice", value, second, sum);
+            if (total != sum) {
+                message.append(Component.literal(" → " + total).withStyle(ChatFormatting.GOLD));
+            }
+            sp.displayClientMessage(message, true);
         }
         sp.serverLevel().playSound(null, sp.blockPosition(), DiceGameMod.SND_DICE_THROW.get(),
                 SoundSource.PLAYERS, 0.9f, 1.0f);

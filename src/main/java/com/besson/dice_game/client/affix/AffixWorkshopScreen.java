@@ -63,8 +63,10 @@ public final class AffixWorkshopScreen extends Screen {
     public static final int TAB_REFINE_AFFIX = AffixWorkshopOpenPayload.TAB_REFINE_AFFIX;
     public static final int TAB_REFINE_CHIP = AffixWorkshopOpenPayload.TAB_REFINE_CHIP;
 
-    private static final String[] TAB_LABELS = {"词条锻造", "词条精炼", "筹码精炼"};
-    private static final String[] FILTER_LABELS = {"全部", "筹码", "卡牌"};
+    private static final Component[] TAB_LABELS = {
+            message("tab.forge"), message("tab.refine_affix"), message("tab.refine_chip")};
+    private static final Component[] FILTER_LABELS = {
+            message("filter.all"), message("filter.chips"), message("filter.cards")};
 
     private static final int FILTER_ALL = 0;
     private static final int FILTER_CHIP = 1;
@@ -153,7 +155,7 @@ public final class AffixWorkshopScreen extends Screen {
     private List<Component> hoveredCustomTooltip;
 
     private AffixWorkshopScreen(int coins, int defaultTab, int mode) {
-        super(Component.literal(modeTitleFor(mode)));
+        super(modeTitleFor(mode));
         this.mode = mode;
         this.coins = coins;
         this.activeTab = isSingleMode(mode)
@@ -166,14 +168,30 @@ public final class AffixWorkshopScreen extends Screen {
                 || mode == AffixWorkshopOpenPayload.MODE_REFORGE;
     }
 
-    private static String modeTitleFor(int mode) {
+    private static Component message(String key, Object... args) {
+        return Component.translatable("gui.dice_game.workshop." + key, args);
+    }
+
+    private static String tr(String key, Object... args) {
+        return message(key, args).getString();
+    }
+
+    private static String tierLabel(AffixTier tier) {
+        return switch (tier) {
+            case BLUE -> tr("tier.blue");
+            case PURPLE -> tr("tier.purple");
+            case GOLD -> tr("tier.gold");
+        };
+    }
+
+    private static Component modeTitleFor(int mode) {
         if (mode == AffixWorkshopOpenPayload.MODE_BOOKSTORE) {
-            return "词条附加";
+            return Component.translatable("gui.dice_game.bookstore");
         }
         if (mode == AffixWorkshopOpenPayload.MODE_REFORGE) {
-            return "词条刷新";
+            return Component.translatable("gui.dice_game.reforge_table");
         }
-        return "词条工坊";
+        return message("title");
     }
 
     private boolean isSingleMode() {
@@ -189,7 +207,7 @@ public final class AffixWorkshopScreen extends Screen {
     }
 
     private String modeTitle() {
-        return modeTitleFor(mode);
+        return getTitle().getString();
     }
 
     private static boolean isWuxingEntry(@Nullable AffixEntry entry) {
@@ -237,8 +255,9 @@ public final class AffixWorkshopScreen extends Screen {
         this.pendingActionNs = 0L;
 
         long now = System.nanoTime();
-        if (payload.message() != null && !payload.message().isEmpty()) {
-            this.bannerMessage = payload.message();
+        String text = payload.message().getString();
+        if (!text.isEmpty()) {
+            this.bannerMessage = text;
             this.bannerOk = payload.ok();
             this.bannerSuccess = payload.highlightSuccess();
             this.bannerStartNs = now;
@@ -416,36 +435,6 @@ public final class AffixWorkshopScreen extends Screen {
         return total;
     }
 
-    @Nullable
-    private static AffixMaterial findMoonDust() {
-        for (AffixMaterial m : AffixMaterial.values()) {
-            if (m == null) {
-                continue;
-            }
-            String id = m.id() == null ? "" : m.id().toLowerCase();
-            String cn = m.cnName() == null ? "" : m.cnName();
-            if (id.contains("moon") || id.contains("dust") || cn.contains("月光")) {
-                return m;
-            }
-        }
-        return null;
-    }
-
-    @Nullable
-    private static AffixMaterial findShadowCore() {
-        for (AffixMaterial m : AffixMaterial.values()) {
-            if (m == null) {
-                continue;
-            }
-            String id = m.id() == null ? "" : m.id().toLowerCase();
-            String cn = m.cnName() == null ? "" : m.cnName();
-            if (id.contains("shadow") || cn.contains("阴影")) {
-                return m;
-            }
-        }
-        return null;
-    }
-
     private void validateSelections() {
         // 1) 词条锻造目标校验
         ItemStack forgeSt = stackAt(forgeTargetSlot);
@@ -599,7 +588,9 @@ public final class AffixWorkshopScreen extends Screen {
         boolean compactH = ph <= 240;
         int hdrH = compactH ? 24 : 28;
         int titleH = compactH ? 19 : 22;
-        int titleW = Math.max(76, Math.round(font.width(modeTitle()) * 1.15f) + 24);
+        int balanceW = CoinAmountRenderer.width(font, Integer.toString(coins));
+        int titleW = Mth.clamp(Math.round(font.width(modeTitle()) * 1.15f) + 24,
+                76, Math.max(76, iw - 2 * (balanceW + 12)));
 
         // 左栏：全功能模式下保留 3 胶囊页签；单模式（书店/重铸台）隐藏页签并拓宽工作台
         int tabW = Mth.clamp(iw / 6, 62, 86);
@@ -797,7 +788,7 @@ public final class AffixWorkshopScreen extends Screen {
         g.fill(titleX, L.iy + L.titleH - 2, titleX + L.titleW, L.iy + L.titleH, ScreenChromeRenderer.INK);
         ScreenChromeRenderer.drawScaledCentered(g, font, modeTitle(),
                 titleX + L.titleW * 0.5f, L.iy + (L.titleH - 2) * 0.5f,
-                1.15f, ScreenChromeRenderer.TEXT_WHITE, true);
+                fitScale(modeTitle(), L.titleW - 12, 1.15f), ScreenChromeRenderer.TEXT_WHITE, true);
 
         // 右上角无黑底放大金币
         CoinAmountRenderer.drawBalanceRight(g, font, L.ix + L.iw - 8, L.iy + L.hdrH / 2, coins);
@@ -854,11 +845,14 @@ public final class AffixWorkshopScreen extends Screen {
             ScreenChromeRenderer.drawPixelCapsule(g, tx, ty, L.tabW, L.tabH,
                     2, step, true, true, bg, ScreenChromeRenderer.INK);
 
-            String label = TAB_LABELS[i];
+            String label = TAB_LABELS[i].getString();
             int lw = font.width(label);
             int lx = tx + (L.tabW - lw) / 2;
             int ly = ty + (L.tabH - 8) / 2;
-            if (active) {
+            if (lw > L.tabW - 8) {
+                ScreenChromeRenderer.drawScaledCentered(g, font, label, tx + L.tabW / 2f, ty + L.tabH / 2f,
+                        fitScale(label, L.tabW - 8, 1f), active ? TAB_ACTIVE_FG : ScreenChromeRenderer.TEXT_WHITE, !active);
+            } else if (active) {
                 g.drawString(font, label, lx, ly, TAB_ACTIVE_FG, false);
             } else {
                 ScreenChromeRenderer.drawOutlinedString(g, font, label, lx, ly,
@@ -895,13 +889,13 @@ public final class AffixWorkshopScreen extends Screen {
                 int bg = active ? ScreenChromeRenderer.PINK : (hover ? 0xFFC5CBD8 : 0xFFD6DBE6);
                 int fg = active ? ScreenChromeRenderer.TEXT_WHITE : CARD_NAME_FG;
                 ScreenChromeRenderer.drawBox(g, fx, hdrY, fw, fh, bg, ScreenChromeRenderer.INK, 1);
-                String lbl = FILTER_LABELS[f];
-                g.drawString(font, lbl, fx + (fw - font.width(lbl)) / 2, hdrY + (fh - 8) / 2, fg, active);
+                String lbl = FILTER_LABELS[f].getString();
+                ScreenChromeRenderer.drawScaledCentered(g, font, lbl, fx + fw / 2f, hdrY + fh / 2f,
+                        fitScale(lbl, fw - 4, 1f), fg, active);
             }
         } else {
             String title = activeTab == TAB_REFINE_AFFIX
-                    ? "可精炼 (" + bagSlots.size() + ")"
-                    : "背包筹码 (" + bagSlots.size() + ")";
+                    ? tr("bag.refinable", bagSlots.size()) : tr("bag.chips", bagSlots.size());
             g.fill(hdrX, hdrY, hdrX + hdrW, hdrY + L.bagHdrH - 4, 0xFF272A36);
             String clipped = ellipsize(title, hdrW - 8);
             g.drawString(font, clipped, hdrX + (hdrW - font.width(clipped)) / 2,
@@ -918,13 +912,12 @@ public final class AffixWorkshopScreen extends Screen {
         g.enableScissor(L.gridX, L.gridY, L.gridX + L.gridW, L.gridY + L.gridH);
         if (bagSlots.isEmpty()) {
             String emptyHint = switch (activeTab) {
-                case TAB_FORGE -> "背包暂无可锻造物品";
-                case TAB_REFINE_AFFIX -> "暂无蓝/紫词条物品";
-                default -> "背包暂无筹码";
+                case TAB_FORGE -> tr("bag.empty_forge");
+                case TAB_REFINE_AFFIX -> tr("bag.empty_refine");
+                default -> tr("bag.empty_chips");
             };
-            String clipped = ellipsize(emptyHint, L.gridW - 4);
-            g.drawString(font, clipped, L.gridX + (L.gridW - font.width(clipped)) / 2,
-                    L.gridY + L.gridH / 2 - 4, 0xFF6B7184, false);
+            ScreenChromeRenderer.drawScaledCentered(g, font, emptyHint, L.gridX + L.gridW / 2f,
+                    L.gridY + L.gridH / 2f, fitScale(emptyHint, L.gridW - 4, 1f), 0xFF6B7184, false);
         } else {
             int scrollPx = (int) Math.round(bagScrollY);
             boolean inGrid = ScreenChromeRenderer.hit(mouseX, mouseY, L.gridX, L.gridY, L.gridW, L.gridH)
@@ -1011,11 +1004,12 @@ public final class AffixWorkshopScreen extends Screen {
 
         // 右上角标：筹码精炼已入槽标「主/副」；词条页标词条色点
         if (activeTab == TAB_REFINE_CHIP && role > 0) {
-            String badge = role == 1 ? "主" : "副";
+            String badge = role == 1 ? tr("chip.core_badge") : tr("chip.feed_badge");
             int bBg = role == 1 ? 0xFFF5C02E : 0xFFA44CE8;
             int bFg = role == 1 ? ScreenChromeRenderer.LIME_TEXT : ScreenChromeRenderer.TEXT_WHITE;
             g.fill(x + w - 12, y + 2, x + w - 2, y + 12, bBg);
-            g.drawString(font, badge, x + w - 10, y + 3, bFg, false);
+            ScreenChromeRenderer.drawScaledCentered(g, font, badge, x + w - 7, y + 7,
+                    fitScale(badge, 9, 1f), bFg, false);
         } else if (activeTab != TAB_REFINE_CHIP) {
             AffixComponent comp = AffixComponent.of(stack);
             if (comp != null && comp.maxSlots() > 0) {
@@ -1098,12 +1092,12 @@ public final class AffixWorkshopScreen extends Screen {
 
         ItemStack target = stackAt(forgeTargetSlot);
         if (target.isEmpty() || !InherentAffixes.isEligibleForAffix(target)) {
-            String subHint = isBookstore() ? "点击物品在书店附加词条"
-                    : (isReforge() ? "点击物品在重铸台刷新词条" : "点击物品开始附加词条 / 刷新重铸");
-            String emptyBtn = isBookstore() ? "附加词条"
-                    : (isReforge() ? "刷新词条" : "请先选择物品");
+            String subHint = isBookstore() ? tr("forge.bookstore_hint")
+                    : (isReforge() ? tr("forge.reforge_hint") : tr("forge.hint"));
+            String emptyBtn = isBookstore() ? tr("action.attach")
+                    : (isReforge() ? tr("action.reroll") : tr("action.select"));
             drawEmptyCenterHint(g, L.midX, L.midY, L.midW, L.midCardH,
-                    "请从右侧选择筹码或卡牌", subHint);
+                    tr("forge.select"), subHint);
             ScreenChromeRenderer.drawButton(g, font, emptyBtn,
                     L.btnX, L.btnY, L.btnW, L.btnH, mouseX, mouseY, false, ScreenChromeRenderer.BtnStyle.PINK);
             return;
@@ -1125,9 +1119,9 @@ public final class AffixWorkshopScreen extends Screen {
 
         int infoX = cx + iconBox + 7;
         int infoW = Math.max(60, cw - iconBox - 7);
-        String slotBadge = entries.size() + "/" + maxSlots + " 槽";
+        String slotBadge = tr("forge.slots", entries.size(), maxSlots);
         int badgeW = font.width(slotBadge);
-        String itemName = ellipsize(target.getHoverName().getString(), Math.max(30, infoW - badgeW - 6));
+        String itemName = ellipsize(target.getHoverName().getString(), infoW - badgeW - 6);
         g.drawString(font, itemName, infoX, cy + 1, ScreenChromeRenderer.TEXT_GOLD, true);
         g.drawString(font, slotBadge, infoX + infoW - badgeW, cy + 1, ScreenChromeRenderer.TEXT_CYAN, false);
 
@@ -1151,28 +1145,24 @@ public final class AffixWorkshopScreen extends Screen {
             }
             String arrow = materialPopupOpen ? "▲" : "▼";
             int arrowW = font.width(arrow);
-            String matText = selMat == null
-                    ? "倾向材料：无材料"
-                    : selMat.cnName() + " ×" + selOwned;
-            int matMaxW = Math.max(24, infoX + infoW - arrowW - 6 - textStart);
-            g.drawString(font, ellipsize(matText, matMaxW), textStart, matY + (matH - 8) / 2,
+            int matMaxW = infoX + infoW - arrowW - 6 - textStart;
+            String count = selMat == null ? "" : " ×" + selOwned;
+            String matName = selMat == null ? tr("material.none") : selMat.displayName().getString();
+            String matText = ellipsize(matName, matMaxW - font.width(count)) + count;
+            g.drawString(font, matText, textStart, matY + (matH - 8) / 2,
                     selMat == null ? ScreenChromeRenderer.TEXT_MUTED : ScreenChromeRenderer.TEXT_WHITE, false);
             g.drawString(font, arrow, infoX + infoW - arrowW - 4, matY + (matH - 8) / 2,
                     ScreenChromeRenderer.TEXT_GOLD, false);
             if (matHover && selMat != null) {
-                hoveredCustomTooltip = List.of(
-                        Component.literal(selMat.cnName() + "（背包 ×" + selOwned + "）"),
-                        Component.literal(safeStr(selMat.biasDesc())),
-                        Component.literal(safeStr(selMat.obtainDesc())));
+                hoveredCustomTooltip = materialTooltip(selMat, selOwned);
             }
         } else {
             // 书店 / 重铸台单模式：隐藏 7 种倾向材料栏，展示当前工作台简洁说明
             ScreenChromeRenderer.drawBox(g, infoX, matY, infoW, matH, 0xFF151824, ScreenChromeRenderer.INNER_LINE, 1);
             String modeNote = isBookstore()
-                    ? "每次消耗 10 金币附加 1 条随机词条"
-                    : "可锁定最多 2 条非五行词条并重铸其余";
-            g.drawString(font, ellipsize(modeNote, Math.max(24, infoW - 8)),
-                    infoX + 4, matY + (matH - 8) / 2, ScreenChromeRenderer.TEXT_SOFT, false);
+                    ? tr("forge.attach_note", AffixRoller.attachCost()) : tr("forge.reroll_note");
+            ScreenChromeRenderer.drawScaledString(g, font, modeNote, infoX + 4, matY + (matH - 8) / 2,
+                    fitScale(modeNote, infoW - 8, 1f), ScreenChromeRenderer.TEXT_SOFT, false);
         }
 
         // 2) 底部「开启新词条槽」独立操作行（仅全功能模式显示，书店/重铸台隐藏）
@@ -1181,7 +1171,7 @@ public final class AffixWorkshopScreen extends Screen {
         if (showUnlock) {
             int shadowNeed = AffixRoller.unlockShadows(maxSlots);
             int unlockCoins = AffixRoller.unlockCoins(maxSlots);
-            AffixMaterial shadowMat = findShadowCore();
+            AffixMaterial shadowMat = AffixMaterial.SHADOW_CORE;
             int shadowOwned = countMaterial(shadowMat);
             boolean isQueen = ChipClientState.isQueen();
             boolean shadowOk = shadowOwned >= shadowNeed;
@@ -1193,15 +1183,15 @@ public final class AffixWorkshopScreen extends Screen {
                     : (unlockPay ? 0xFFFFB259 : ScreenChromeRenderer.INNER_LINE);
             ScreenChromeRenderer.drawBox(g, cx, unlockY, cw, unlockH, uBg, uBorder, 1);
 
-            String leftLabel = "+ 开启新词条槽";
-            String costText = "阴影 " + shadowOwned + "/" + shadowNeed + " · " + unlockCoins + "币";
-            int costW = font.width(costText);
-            g.drawString(font, ellipsize(leftLabel, Math.max(40, cw - costW - 10)),
-                    cx + 5, unlockY + (unlockH - 8) / 2,
-                    unlockLit ? ScreenChromeRenderer.LIME : ScreenChromeRenderer.TEXT_SOFT, false);
-            g.drawString(font, costText, cx + cw - costW - 5, unlockY + (unlockH - 8) / 2,
-                    unlockLit ? ScreenChromeRenderer.TEXT_GOLD
-                            : (unlockPay ? 0xFFFFB259 : ScreenChromeRenderer.TEXT_BAD), false);
+            String leftLabel = tr("forge.unlock");
+            int labelW = Math.min(font.width(leftLabel), cw / 4);
+            int textY = unlockY + (unlockH - 8) / 2;
+            ScreenChromeRenderer.drawScaledString(g, font, leftLabel, cx + 5, textY,
+                    fitScale(leftLabel, labelW, 1f), unlockLit ? ScreenChromeRenderer.LIME : ScreenChromeRenderer.TEXT_SOFT, false);
+            int costColor = unlockLit ? ScreenChromeRenderer.TEXT_GOLD
+                    : (unlockPay ? 0xFFFFB259 : ScreenChromeRenderer.TEXT_BAD);
+            drawMaterialCost(g, shadowMat, shadowOwned, shadowNeed, unlockCoins,
+                    cx + labelW + 9, textY, cw - labelW - 14, costColor, costColor, uHover);
         }
 
         // 3) 中部：竖排词条槽列表（支持 3~5 槽裁剪滚动）
@@ -1228,7 +1218,7 @@ public final class AffixWorkshopScreen extends Screen {
                 AffixEntry entry = entries.get(i);
                 AffixTier tier = entry.tier() == null ? AffixTier.BLUE : entry.tier();
                 AffixDef def = AffixRegistry.byId(entry.affixId());
-                String affixText = def != null ? def.formatText(tier, entry.roll()) : safeStr(entry.affixId());
+                String affixText = def != null ? def.formatComponent(tier, entry.roll()).getString() : safeStr(entry.affixId());
                 boolean wuxing = isWuxingEntry(entry);
 
                 int rowBg = wuxing ? 0xFF282112 : (entry.locked() ? 0xFF221F2D : SUB_CARD_BG);
@@ -1249,11 +1239,11 @@ public final class AffixWorkshopScreen extends Screen {
                     int permBg = rightWidgetHover ? 0xFF6B4C12 : 0xFF4A340C;
                     ScreenChromeRenderer.drawBox(g, permX, permY, permW, permH,
                             permBg, ScreenChromeRenderer.TEXT_GOLD, 1);
-                    String permTxt = "永固";
-                    g.drawString(font, permTxt, permX + (permW - font.width(permTxt)) / 2,
-                            permY + (permH - 8) / 2, ScreenChromeRenderer.TEXT_GOLD, true);
+                    String permTxt = tr("forge.permanent");
+                    ScreenChromeRenderer.drawScaledCentered(g, font, permTxt, permX + permW / 2f, permY + permH / 2f,
+                            fitScale(permTxt, permW - 4, 1f), ScreenChromeRenderer.TEXT_GOLD, true);
                     if (rightWidgetHover) {
-                        hoveredCustomTooltip = List.of(Component.literal("五行属性永久保留，重铸不可洗掉"));
+                        hoveredCustomTooltip = List.of(message("forge.permanent_hint"));
                     }
                     textRightEdge = permX - 4;
                 } else if (!isBookstore()) {
@@ -1271,15 +1261,19 @@ public final class AffixWorkshopScreen extends Screen {
                     ScreenChromeRenderer.drawBox(g, lockX, lockY, lockW, lockH, lockBg, lockBorder, 1);
                     drawPixelLockIcon(g, lockX + 4, lockY + (lockH - 8) / 2, entry.locked());
                     if (lockW >= 32) {
-                        String lTxt = entry.locked() ? "已锁" : "锁定";
-                        g.drawString(font, lTxt, lockX + 13, lockY + (lockH - 8) / 2,
+                        String lTxt = entry.locked() ? tr("forge.locked") : tr("forge.lock");
+                        ScreenChromeRenderer.drawScaledString(g, font, lTxt, lockX + 13, lockY + (lockH - 8) / 2,
+                                fitScale(lTxt, lockW - 15, 1f),
                                 entry.locked() ? ScreenChromeRenderer.TEXT_GOLD : ScreenChromeRenderer.TEXT_MUTED, false);
+                    }
+                    if (rightWidgetHover) {
+                        hoveredCustomTooltip = List.of(entry.locked() ? message("forge.unlock_affix") : message("forge.lock"));
                     }
                     textRightEdge = lockX - 4;
                 }
 
                 // 品质短标 + 词条文字
-                String tierTag = "[" + tier.label() + "] ";
+                String tierTag = "[" + tierLabel(tier) + "] ";
                 int tagW = font.width(tierTag);
                 int textX = cx + 8;
                 int textY = ry + (rowH - 8) / 2;
@@ -1294,7 +1288,7 @@ public final class AffixWorkshopScreen extends Screen {
                     if (wuxing) {
                         hoveredCustomTooltip = List.of(
                                 Component.literal(tierTag + affixText),
-                                Component.literal("五行属性永久保留，重铸不可洗掉"));
+                                message("forge.permanent_hint"));
                     } else if (font.width(affixText) > availTxtW) {
                         hoveredCustomTooltip = List.of(Component.literal(tierTag + affixText));
                     }
@@ -1302,7 +1296,7 @@ public final class AffixWorkshopScreen extends Screen {
             } else {
                 // 空词条槽
                 ScreenChromeRenderer.drawBox(g, cx, ry, rowW, rowH, 0x99121520, 0xFF3E4457, 1);
-                String empty = "空词条槽";
+                String empty = tr("forge.empty_slot");
                 g.drawString(font, empty, cx + (rowW - font.width(empty)) / 2,
                         ry + (rowH - 8) / 2, ScreenChromeRenderer.TEXT_MUTED, false);
             }
@@ -1327,9 +1321,6 @@ public final class AffixWorkshopScreen extends Screen {
             }
         }
 
-        int hintRight = L.btnX - 6;
-        int hintW = hintRight - L.midX;
-        boolean btnHover = ScreenChromeRenderer.hit(mouseX, mouseY, L.btnX, L.btnY, L.btnW, L.btnH);
         boolean isQueen = ChipClientState.isQueen();
 
         if (isBookstore()) {
@@ -1340,25 +1331,20 @@ public final class AffixWorkshopScreen extends Screen {
             String hint;
             int hintCol;
             if (!hasEmpty) {
-                hint = "词条槽已满，请前往重铸台刷新";
+                hint = tr("forge.slots_full");
                 hintCol = ScreenChromeRenderer.TEXT_BAD;
-                if (btnHover) {
-                    hoveredCustomTooltip = List.of(Component.literal(hint));
-                }
             } else if (!coinPay) {
-                hint = "金币不足";
+                hint = tr("cost.insufficient");
                 hintCol = ScreenChromeRenderer.TEXT_BAD;
             } else if (!coinLit) {
-                hint = "金币不足，点击将透支支付";
+                hint = tr("cost.overdraft");
                 hintCol = 0xFFFFB259;
             } else {
-                hint = "填入 1 条新词条";
+                hint = tr("forge.add");
                 hintCol = ScreenChromeRenderer.TEXT_SOFT;
             }
-            if (hintW >= 44) {
-                g.drawString(font, ellipsize(hint, hintW), L.midX + 2, L.btnY + (L.btnH - 8) / 2, hintCol, true);
-            }
-            ScreenChromeRenderer.drawPriceButton(g, font, "附加词条", cost,
+            drawActionHint(g, L, mouseX, mouseY, hint, hintCol);
+            ScreenChromeRenderer.drawPriceButton(g, font, priceLabel(L, tr("action.attach"), cost), cost,
                     L.btnX, L.btnY, L.btnW, L.btnH, mouseX, mouseY, btnLit, ScreenChromeRenderer.BtnStyle.PINK);
         } else if (isReforge()) {
             int cost = comp == null ? 0 : AffixRoller.rerollCost(comp);
@@ -1371,38 +1357,30 @@ public final class AffixWorkshopScreen extends Screen {
             String hint;
             int hintCol;
             if (noAffix) {
-                hint = "尚无词条，请先前往书店附加";
+                hint = tr("forge.no_affix");
                 hintCol = ScreenChromeRenderer.TEXT_BAD;
-                if (btnHover) {
-                    hoveredCustomTooltip = List.of(Component.literal(hint));
-                }
             } else if (noRerollable) {
-                hint = lockedNonWuxing > 0 ? "全部可洗词条已锁，请先解锁" : "仅含永固五行词条，无需刷新";
+                hint = lockedNonWuxing > 0 ? tr("forge.all_locked") : tr("forge.only_permanent");
                 hintCol = ScreenChromeRenderer.TEXT_BAD;
-                if (btnHover) {
-                    hoveredCustomTooltip = List.of(Component.literal(hint));
-                }
             } else if (!coinPay) {
-                hint = "金币不足";
+                hint = tr("cost.insufficient");
                 hintCol = ScreenChromeRenderer.TEXT_BAD;
             } else if (!coinLit) {
-                hint = "金币不足，点击将透支支付";
+                hint = tr("cost.overdraft");
                 hintCol = 0xFFFFB259;
             } else if (lockedNonWuxing > 0) {
-                hint = "含锁" + lockedNonWuxing + "条费用";
+                hint = tr("cost.locks", lockedNonWuxing);
                 hintCol = ScreenChromeRenderer.TEXT_GOLD;
             } else {
-                hint = "重铸未锁定词条";
+                hint = tr("forge.reroll");
                 hintCol = ScreenChromeRenderer.TEXT_SOFT;
             }
-            if (hintW >= 44) {
-                g.drawString(font, ellipsize(hint, hintW), L.midX + 2, L.btnY + (L.btnH - 8) / 2, hintCol, true);
-            }
+            drawActionHint(g, L, mouseX, mouseY, hint, hintCol);
             if (noAffix) {
-                ScreenChromeRenderer.drawButton(g, font, "刷新词条",
+                ScreenChromeRenderer.drawButton(g, font, tr("action.reroll"),
                         L.btnX, L.btnY, L.btnW, L.btnH, mouseX, mouseY, false, ScreenChromeRenderer.BtnStyle.PINK);
             } else {
-                ScreenChromeRenderer.drawPriceButton(g, font, "刷新词条", cost,
+                ScreenChromeRenderer.drawPriceButton(g, font, priceLabel(L, tr("action.reroll"), cost), cost,
                         L.btnX, L.btnY, L.btnW, L.btnH, mouseX, mouseY, btnLit, ScreenChromeRenderer.BtnStyle.PINK);
             }
         } else {
@@ -1411,35 +1389,53 @@ public final class AffixWorkshopScreen extends Screen {
             boolean coinLit = Coins.isButtonLit(coins, cost, isQueen);
             boolean coinPay = Coins.canPay(coins, cost, isQueen);
             boolean btnLit = !isActionLocked() && !allLocked && coinLit;
-            String btnPrefix = hasEmpty ? "附加词条" : "刷新重铸";
-
-            if (hintW >= 44) {
-                String hint;
-                int hintCol;
-                if (allLocked) {
-                    hint = lockedNonWuxing > 0 ? "全部已锁，请先解锁" : "仅含永固五行词条";
-                    hintCol = ScreenChromeRenderer.TEXT_BAD;
-                } else if (!coinPay) {
-                    hint = "金币不足";
-                    hintCol = ScreenChromeRenderer.TEXT_BAD;
-                } else if (!coinLit) {
-                    hint = "金币不足，点击将透支支付";
-                    hintCol = 0xFFFFB259;
-                } else if (!hasEmpty && lockedNonWuxing > 0) {
-                    hint = "含锁" + lockedNonWuxing + "条费用";
-                    hintCol = ScreenChromeRenderer.TEXT_GOLD;
-                } else if (selMat != null) {
-                    hint = "倾向：" + selMat.cnName();
-                    hintCol = ScreenChromeRenderer.TEXT_CYAN;
-                } else {
-                    hint = hasEmpty ? "填入 1 条新词条" : "重铸未锁定词条";
-                    hintCol = ScreenChromeRenderer.TEXT_SOFT;
-                }
-                g.drawString(font, ellipsize(hint, hintW), L.midX + 2, L.btnY + (L.btnH - 8) / 2, hintCol, true);
+            String btnPrefix = hasEmpty ? tr("action.attach") : tr("action.reroll");
+            String hint;
+            int hintCol;
+            if (allLocked) {
+                hint = lockedNonWuxing > 0 ? tr("forge.all_locked") : tr("forge.only_permanent");
+                hintCol = ScreenChromeRenderer.TEXT_BAD;
+            } else if (!coinPay) {
+                hint = tr("cost.insufficient");
+                hintCol = ScreenChromeRenderer.TEXT_BAD;
+            } else if (!coinLit) {
+                hint = tr("cost.overdraft");
+                hintCol = 0xFFFFB259;
+            } else if (!hasEmpty && lockedNonWuxing > 0) {
+                hint = tr("cost.locks", lockedNonWuxing);
+                hintCol = ScreenChromeRenderer.TEXT_GOLD;
+            } else if (selMat != null) {
+                hint = tr("material.selected", selMat.displayName());
+                hintCol = ScreenChromeRenderer.TEXT_CYAN;
+            } else {
+                hint = hasEmpty ? tr("forge.add") : tr("forge.reroll");
+                hintCol = ScreenChromeRenderer.TEXT_SOFT;
             }
-
-            ScreenChromeRenderer.drawPriceButton(g, font, btnPrefix, cost,
+            drawActionHint(g, L, mouseX, mouseY, hint, hintCol);
+            ScreenChromeRenderer.drawPriceButton(g, font, priceLabel(L, btnPrefix, cost), cost,
                     L.btnX, L.btnY, L.btnW, L.btnH, mouseX, mouseY, btnLit, ScreenChromeRenderer.BtnStyle.PINK);
+        }
+    }
+
+    private static List<Component> materialTooltip(AffixMaterial mat, int owned) {
+        return List.of(message("material.owned", mat.displayName(), owned), mat.biasText(), mat.usageText());
+    }
+
+    /** 窄栏优先保留图标、拥有量/需求量与金币，悬停查看全名。 */
+    private void drawMaterialCost(GuiGraphics g, AffixMaterial mat, int owned, int need, int cost,
+                                  int x, int y, int width, int matColor, int coinColor, boolean hover) {
+        String coinsText = tr("cost.coins", cost);
+        int coinW = Math.min(font.width(coinsText), width / 2);
+        int matW = width - coinW - 18;
+        String counts = owned + "/" + need;
+        String full = tr("cost.material", mat.displayName(), owned, need);
+        String label = font.width(full) <= matW ? full : counts;
+        drawScaledItem(g, new ItemStack(mat.item()), x + 6, y + 4, 0.72f);
+        ScreenChromeRenderer.drawScaledString(g, font, label, x + 14, y, fitScale(label, matW, 1f), matColor, false);
+        ScreenChromeRenderer.drawScaledString(g, font, coinsText, x + width - coinW, y,
+                fitScale(coinsText, coinW, 1f), coinColor, false);
+        if (hover) {
+            hoveredCustomTooltip = List.of(Component.literal(full), Component.literal(coinsText), mat.usageText());
         }
     }
 
@@ -1482,7 +1478,9 @@ public final class AffixWorkshopScreen extends Screen {
                     selected ? ScreenChromeRenderer.LIME : 0xFF343A4E, 1);
 
             if (isNone) {
-                g.drawString(font, "无材料（纯随机词条）", innerX + 6, ry + 7,
+                String randomLabel = tr("material.random");
+                ScreenChromeRenderer.drawScaledString(g, font, randomLabel, innerX + 6, ry + 7,
+                        fitScale(randomLabel, innerW - 12, 1f),
                         selected ? ScreenChromeRenderer.LIME : ScreenChromeRenderer.TEXT_WHITE, false);
             } else if (mat != null) {
                 if (mat.item() != null) {
@@ -1491,18 +1489,17 @@ public final class AffixWorkshopScreen extends Screen {
                 String cntStr = "×" + owned;
                 int cntW = font.width(cntStr);
                 int nameX = innerX + 20;
-                int nameMaxW = Math.max(30, innerW - 24 - cntW);
-                String shortBias = safeStr(mat.biasDesc()).replaceFirst("^倾向[：:]\\s*", "");
-                String line1 = ellipsize(mat.cnName() + " · " + shortBias, nameMaxW);
-                g.drawString(font, line1, nameX, ry + 7,
+                int nameMaxW = innerW - 28 - cntW;
+                String matName = mat.displayName().getString();
+                ScreenChromeRenderer.drawScaledString(g, font, matName, nameX, ry + 2,
+                        fitScale(matName, nameMaxW, 1f),
                         owned > 0 ? ScreenChromeRenderer.TEXT_WHITE : ScreenChromeRenderer.TEXT_MUTED, false);
+                g.drawString(font, ellipsize(mat.biasText().getString(), nameMaxW), nameX, ry + 11,
+                        ScreenChromeRenderer.TEXT_MUTED, false);
                 g.drawString(font, cntStr, innerX + innerW - cntW - 4, ry + 7,
                         owned > 0 ? ScreenChromeRenderer.TEXT_GOLD : ScreenChromeRenderer.TEXT_BAD, false);
                 if (hover) {
-                    hoveredCustomTooltip = List.of(
-                            Component.literal(mat.cnName() + "（库存 " + owned + "）"),
-                            Component.literal(safeStr(mat.biasDesc())),
-                            Component.literal(safeStr(mat.obtainDesc())));
+                    hoveredCustomTooltip = materialTooltip(mat, owned);
                 }
             }
         }
@@ -1539,8 +1536,8 @@ public final class AffixWorkshopScreen extends Screen {
         ItemStack target = stackAt(refineAffixSlot);
         if (!hasRefinableAffix(target)) {
             drawEmptyCenterHint(g, L.midX, L.midY, L.midW, L.midCardH,
-                    "请从右侧选择含蓝/紫词条的物品", "消耗月光之尘与金币提升词条品质");
-            ScreenChromeRenderer.drawButton(g, font, "材料精炼",
+                    tr("refine.select"), tr("refine.hint", AffixMaterial.MOONLIGHT_DUST.displayName()));
+            ScreenChromeRenderer.drawButton(g, font, tr("action.refine_affix"),
                     L.btnX, L.btnY, L.btnW, L.btnH, mouseX, mouseY, false, ScreenChromeRenderer.BtnStyle.PINK);
             return;
         }
@@ -1557,8 +1554,9 @@ public final class AffixWorkshopScreen extends Screen {
         }
         g.drawString(font, ellipsize(target.getHoverName().getString(), cw - hdrBox - 8),
                 cx + hdrBox + 6, cy + 2, ScreenChromeRenderer.TEXT_GOLD, true);
-        g.drawString(font, ellipsize("点选一条蓝/紫词条进行纯材料精炼", cw - hdrBox - 8),
-                cx + hdrBox + 6, cy + 13, ScreenChromeRenderer.TEXT_MUTED, false);
+        String chooseHint = tr("refine.choose");
+        ScreenChromeRenderer.drawScaledString(g, font, chooseHint, cx + hdrBox + 6, cy + 13,
+                fitScale(chooseHint, cw - hdrBox - 8, 1f), ScreenChromeRenderer.TEXT_MUTED, false);
 
         // 2) 底部对比预览卡高度预留
         int previewH = L.midCardH >= 180 ? 64 : 52;
@@ -1598,8 +1596,8 @@ public final class AffixWorkshopScreen extends Screen {
             g.fill(cx + 1, ry + 1, cx + 5, ry + rowH - 1, tier.argb());
 
             AffixDef def = AffixRegistry.byId(entry.affixId());
-            String txt = def != null ? def.formatText(tier, entry.roll()) : safeStr(entry.affixId());
-            String status = refinable ? (tier.label() + "→" + tier.next().label()) : "已满级";
+            String txt = def != null ? def.formatComponent(tier, entry.roll()).getString() : safeStr(entry.affixId());
+            String status = refinable ? tierLabel(tier) + "→" + tierLabel(tier.next()) : tr("refine.max");
             int stW = font.width(status);
             int txtAvail = Math.max(20, rowW - stW - 14);
             g.drawString(font, ellipsize(txt, txtAvail), cx + 8, ry + (rowH - 8) / 2,
@@ -1608,7 +1606,7 @@ public final class AffixWorkshopScreen extends Screen {
                     refinable ? tier.next().argb() : ScreenChromeRenderer.TEXT_GOLD, false);
             if (inList && ScreenChromeRenderer.hit(mouseX, mouseY, cx, ry, rowW, rowH)
                     && font.width(txt) > txtAvail) {
-                hoveredCustomTooltip = List.of(Component.literal("[" + tier.label() + "] " + txt));
+                hoveredCustomTooltip = List.of(Component.literal("[" + tierLabel(tier) + "] " + txt));
             }
         }
         g.disableScissor();
@@ -1622,10 +1620,9 @@ public final class AffixWorkshopScreen extends Screen {
         AffixEntry chosen = (refineEntryIndex >= 0 && refineEntryIndex < entries.size())
                 ? entries.get(refineEntryIndex) : null;
         if (chosen == null || chosen.tier() == null || chosen.tier().next() == null) {
-            String tip = "请点击上方一条蓝/紫词条";
-            g.drawString(font, tip, cx + (cw - font.width(tip)) / 2, previewY + previewH / 2 - 4,
-                    ScreenChromeRenderer.TEXT_MUTED, false);
-            ScreenChromeRenderer.drawButton(g, font, "材料精炼",
+            ScreenChromeRenderer.drawScaledCentered(g, font, chooseHint, cx + cw / 2f, previewY + previewH / 2f,
+                    fitScale(chooseHint, cw - 8, 1f), ScreenChromeRenderer.TEXT_MUTED, false);
+            ScreenChromeRenderer.drawButton(g, font, tr("action.refine_affix"),
                     L.btnX, L.btnY, L.btnW, L.btnH, mouseX, mouseY, false, ScreenChromeRenderer.BtnStyle.PINK);
             return;
         }
@@ -1633,8 +1630,8 @@ public final class AffixWorkshopScreen extends Screen {
         AffixTier curTier = chosen.tier();
         AffixTier nextTier = curTier.next();
         AffixDef def = AffixRegistry.byId(chosen.affixId());
-        String curStr = def != null ? def.formatText(curTier, chosen.roll()) : safeStr(chosen.affixId());
-        String nextStr = def != null ? def.formatText(nextTier, chosen.roll()) : safeStr(chosen.affixId());
+        String curStr = def != null ? def.formatComponent(curTier, chosen.roll()).getString() : safeStr(chosen.affixId());
+        String nextStr = def != null ? def.formatComponent(nextTier, chosen.roll()).getString() : safeStr(chosen.affixId());
 
         int cardTop = previewY + 4;
         int cardH = previewH - 22;
@@ -1645,7 +1642,9 @@ public final class AffixWorkshopScreen extends Screen {
 
         // 左卡：当前数值
         ScreenChromeRenderer.drawBox(g, leftCardX, cardTop, halfW, cardH, 0xFF1A1E2E, curTier.argb(), 1);
-        g.drawString(font, "当前(" + curTier.label() + ")", leftCardX + 4, cardTop + 3, curTier.argb(), false);
+        String currentLabel = tr("refine.current", tierLabel(curTier));
+        ScreenChromeRenderer.drawScaledString(g, font, currentLabel, leftCardX + 4, cardTop + 3,
+                fitScale(currentLabel, halfW - 8, 1f), curTier.argb(), false);
         g.drawString(font, ellipsize(curStr, halfW - 8), leftCardX + 4, cardTop + Math.max(13, cardH - 12),
                 ScreenChromeRenderer.TEXT_SOFT, false);
 
@@ -1656,14 +1655,20 @@ public final class AffixWorkshopScreen extends Screen {
 
         // 右卡：精炼后数值
         ScreenChromeRenderer.drawBox(g, rightCardX, cardTop, halfW, cardH, 0xFF211C30, nextTier.argb(), 1);
-        g.drawString(font, "精炼后(" + nextTier.label() + ")", rightCardX + 4, cardTop + 3, nextTier.argb(), false);
+        String nextLabel = tr("refine.after", tierLabel(nextTier));
+        ScreenChromeRenderer.drawScaledString(g, font, nextLabel, rightCardX + 4, cardTop + 3,
+                fitScale(nextLabel, halfW - 8, 1f), nextTier.argb(), false);
         g.drawString(font, ellipsize(nextStr, halfW - 8), rightCardX + 4, cardTop + Math.max(13, cardH - 12),
                 ScreenChromeRenderer.TEXT_WHITE, true);
+        if (ScreenChromeRenderer.hit(mouseX, mouseY, cx, cardTop, cw, cardH)) {
+            hoveredCustomTooltip = List.of(Component.literal(currentLabel + "  " + curStr),
+                    Component.literal(nextLabel + "  " + nextStr));
+        }
 
         // 底部材料行：月光之尘拥有量/需求量 + 金币
         int dustNeed = AffixRoller.refineDust(curTier);
         int coinNeed = AffixRoller.refineCoins(curTier);
-        AffixMaterial dustMat = findMoonDust();
+        AffixMaterial dustMat = AffixMaterial.MOONLIGHT_DUST;
         int dustOwned = countMaterial(dustMat);
         boolean dustOk = dustOwned >= dustNeed;
         boolean isQueen = ChipClientState.isQueen();
@@ -1671,42 +1676,22 @@ public final class AffixWorkshopScreen extends Screen {
         boolean coinPay = Coins.canPay(coins, coinNeed, isQueen);
 
         int matRowY = previewY + previewH - 14;
-        int mx = cx + 5;
-        if (dustMat != null && dustMat.item() != null) {
-            drawScaledItem(g, new ItemStack(dustMat.item()), mx + 6, matRowY + 5, 0.72f);
-            mx += 14;
-        }
-        String dustLabel = "月光之尘 " + dustOwned + "/" + dustNeed;
-        g.drawString(font, dustLabel, mx, matRowY + 1,
-                dustOk ? ScreenChromeRenderer.LIME : ScreenChromeRenderer.TEXT_BAD, false);
-
-        String coinHint = "金币 " + coinNeed;
-        int chW = font.width(coinHint);
-        g.drawString(font, coinHint, cx + cw - chW - 5, matRowY + 1,
-                coinLit ? ScreenChromeRenderer.TEXT_GOLD
-                        : (coinPay ? 0xFFFFB259 : ScreenChromeRenderer.TEXT_BAD), false);
+        drawMaterialCost(g, dustMat, dustOwned, dustNeed, coinNeed, cx + 5, matRowY + 1, cw - 10,
+                dustOk ? ScreenChromeRenderer.LIME : ScreenChromeRenderer.TEXT_BAD,
+                coinLit ? ScreenChromeRenderer.TEXT_GOLD : (coinPay ? 0xFFFFB259 : ScreenChromeRenderer.TEXT_BAD),
+                ScreenChromeRenderer.hit(mouseX, mouseY, cx, matRowY - 2, cw, 15));
 
         // 主按钮左侧说明 + 右下「材料精炼 -X 金币」
-        int hintW = L.btnX - 6 - L.midX;
-        if (hintW >= 44) {
-            String note;
-            int noteCol;
-            if (!dustOk) {
-                note = "月光之尘不足";
-                noteCol = ScreenChromeRenderer.TEXT_BAD;
-            } else if (!coinPay) {
-                note = "金币不足";
-                noteCol = ScreenChromeRenderer.TEXT_BAD;
-            } else if (!coinLit) {
-                note = "金币不足，点击将透支支付";
-                noteCol = 0xFFFFB259;
-            } else {
-                note = "100% 品质提升，无献祭";
-                noteCol = ScreenChromeRenderer.TEXT_CYAN;
-            }
-            g.drawString(font, ellipsize(note, hintW), L.midX + 2, L.btnY + (L.btnH - 8) / 2, noteCol, true);
+        if (!dustOk) {
+            drawActionHint(g, L, mouseX, mouseY, tr("cost.missing", dustMat.displayName()), ScreenChromeRenderer.TEXT_BAD);
+        } else if (!coinPay) {
+            drawActionHint(g, L, mouseX, mouseY, tr("cost.insufficient"), ScreenChromeRenderer.TEXT_BAD);
+        } else if (!coinLit) {
+            drawActionHint(g, L, mouseX, mouseY, tr("cost.overdraft"), 0xFFFFB259);
+        } else {
+            drawActionHint(g, L, mouseX, mouseY, tr("refine.guaranteed"), ScreenChromeRenderer.TEXT_CYAN);
         }
-        ScreenChromeRenderer.drawPriceButton(g, font, "材料精炼", coinNeed,
+        ScreenChromeRenderer.drawPriceButton(g, font, priceLabel(L, tr("action.refine_affix"), coinNeed), coinNeed,
                 L.btnX, L.btnY, L.btnW, L.btnH, mouseX, mouseY,
                 !isActionLocked() && dustOk && coinLit, ScreenChromeRenderer.BtnStyle.PINK);
     }
@@ -1800,33 +1785,32 @@ public final class AffixWorkshopScreen extends Screen {
             int badgeX = G.coreX + G.coreSz + 6;
             int badgeMaxW = (L.midX + L.midW - 6) - badgeX;
             if (badgeMaxW >= 34) {
-                String starText = curStar >= 3 ? "3★ MAX" : (curStar + "★ → " + (curStar + 1) + "★");
+                String starText = curStar >= 3 ? tr("chip.max_badge", curStar) : (curStar + "★ → " + (curStar + 1) + "★");
                 int bw = Math.min(badgeMaxW, font.width(starText) + 10);
                 int bh = 14;
                 int by = G.coreY + (G.coreSz - bh) / 2;
                 int bBg = curStar >= 3 ? 0xFF422820 : 0xFF2E2248;
                 int bRim = curStar >= 3 ? ScreenChromeRenderer.TEXT_BAD : ScreenChromeRenderer.TEXT_GOLD;
                 ScreenChromeRenderer.drawBox(g, badgeX, by, bw, bh, bBg, bRim, 1);
-                g.drawString(font, ellipsize(starText, bw - 4),
-                        badgeX + (bw - font.width(ellipsize(starText, bw - 4))) / 2, by + 3,
-                        curStar >= 3 ? ScreenChromeRenderer.TEXT_BAD : ScreenChromeRenderer.TEXT_GOLD, true);
+                ScreenChromeRenderer.drawScaledCentered(g, font, starText, badgeX + bw / 2f, by + bh / 2f,
+                        fitScale(starText, bw - 4, 1f), bRim, true);
             }
             // 核心主槽左侧：筹码名 + 体系标
-            int leftW = G.coreX - (L.midX + 8);
+            int leftW = G.coreX - (L.midX + 12);
             if (leftW >= 36) {
-                String cName = ellipsize(coreDef.label(), leftW);
+                String cName = ellipsize(coreStack.getHoverName().getString(), leftW);
                 g.drawString(font, cName, G.coreX - 6 - font.width(cName), G.coreY + 5,
                         ScreenChromeRenderer.TEXT_WHITE, true);
                 ChipSystem sys = coreDef.system();
-                String sysTxt = sys.label() + "系";
-                g.drawString(font, ellipsize(sysTxt, leftW),
-                        G.coreX - 6 - font.width(ellipsize(sysTxt, leftW)), G.coreY + 17,
+                String sysTxt = ellipsize(tr("system." + sys.configKey()), leftW);
+                g.drawString(font, sysTxt, G.coreX - 6 - font.width(sysTxt), G.coreY + 17,
                         ScreenChromeRenderer.opaque(sys.color()), false);
             }
         } else {
-            ScreenChromeRenderer.drawScaledCentered(g, font, "主筹",
+            String coreLabel = tr("chip.core");
+            ScreenChromeRenderer.drawScaledCentered(g, font, coreLabel,
                     G.coreX + G.coreSz * 0.5f, G.coreY + G.coreSz * 0.5f,
-                    0.95f, ScreenChromeRenderer.TEXT_MUTED, false);
+                    fitScale(coreLabel, G.coreSz - 4, 0.95f), ScreenChromeRenderer.TEXT_MUTED, false);
         }
 
         // 3) 中部横排：3 个副筹垫槽（+ 号与「消耗」标语）
@@ -1862,8 +1846,9 @@ public final class AffixWorkshopScreen extends Screen {
             int tagH = 8;
             int tagY = fy + fz - tagH - 1;
             g.fill(fx + 1, tagY, fx + fz - 1, fy + fz - 1, fDef != null ? 0xCC5A192A : 0xAA10121A);
-            ScreenChromeRenderer.drawScaledCentered(g, font, "消耗",
-                    fx + fz * 0.5f, tagY + tagH * 0.5f, 0.75f,
+            String feedLabel = tr("chip.consume");
+            ScreenChromeRenderer.drawScaledCentered(g, font, feedLabel,
+                    fx + fz * 0.5f, tagY + tagH * 0.5f, fitScale(feedLabel, fz - 3, 0.75f),
                     fDef != null ? 0xFFFF9EA8 : ScreenChromeRenderer.TEXT_MUTED, false);
         }
 
@@ -1886,10 +1871,13 @@ public final class AffixWorkshopScreen extends Screen {
         }
         int insureCost = preview == null ? 0 : Math.max(0, preview.insureCoins());
         String insureLabel = insureCost > 0
-                ? "保险金(保底主筹) +" + insureCost + "币"
-                : "保险金(失败保底主筹不变)";
-        g.drawString(font, ellipsize(insureLabel, G.checkW - 20), bx + boxSz + 5,
+                ? tr("chip.insure_cost", insureCost) : tr("chip.insure");
+        if (checkHover) {
+            hoveredCustomTooltip = List.of(Component.literal(insureLabel), message("chip.insure_hint"));
+        }
+        ScreenChromeRenderer.drawScaledString(g, font, insureLabel, bx + boxSz + 5,
                 G.checkY + (G.checkH - 8) / 2,
+                fitScale(insureLabel, G.checkW - 22, 1f),
                 chipInsured ? ScreenChromeRenderer.LIME : ScreenChromeRenderer.TEXT_SOFT, false);
 
         // 5) 醒目数据区：居中大字实时跳动「总升星成功率 XX%」+ 细分概率
@@ -1899,20 +1887,17 @@ public final class AffixWorkshopScreen extends Screen {
         ScreenChromeRenderer.drawBox(g, dataX, G.dataTop, dataW, dataH, 0xFF121521, 0xFF393E54, 1);
 
         if (coreDef == null) {
-            String tip = "请先点击右侧筹码填入核心主槽与副筹垫槽";
-            g.drawString(font, ellipsize(tip, dataW - 8),
-                    dataX + (dataW - font.width(ellipsize(tip, dataW - 8))) / 2,
-                    G.dataTop + (dataH - 8) / 2, ScreenChromeRenderer.TEXT_MUTED, false);
-        } else if (coreDef.cost() >= 3) {
-            String maxMsg = "当前最高 3★，暂不可继续精炼";
-            ScreenChromeRenderer.drawScaledCentered(g, font, ellipsize(maxMsg, dataW - 8),
+            String tip = tr("chip.select");
+            ScreenChromeRenderer.drawScaledCentered(g, font, tip,
                     dataX + dataW * 0.5f, G.dataTop + dataH * 0.5f,
-                    1.05f, ScreenChromeRenderer.TEXT_GOLD, true);
+                    fitScale(tip, dataW - 8, 1f), ScreenChromeRenderer.TEXT_MUTED, false);
+        } else if (coreDef.cost() >= 3) {
+            String maxMsg = tr("chip.max", 3);
+            ScreenChromeRenderer.drawScaledCentered(g, font, maxMsg,
+                    dataX + dataW * 0.5f, G.dataTop + dataH * 0.5f,
+                    fitScale(maxMsg, dataW - 8, 1.05f), ScreenChromeRenderer.TEXT_GOLD, true);
         } else if (preview == null || !preview.valid()) {
-            String reason = (preview != null && preview.reason() != null && !preview.reason().isEmpty())
-                    ? preview.reason()
-                    : "请再放入 1~3 枚副筹垫槽";
-            String clipped = ellipsize(reason, dataW - 8);
+            String clipped = ellipsize(tr("chip.invalid"), dataW - 8);
             g.drawString(font, clipped, dataX + (dataW - font.width(clipped)) / 2,
                     G.dataTop + (dataH - 8) / 2, ScreenChromeRenderer.TEXT_GOLD, true);
         } else {
@@ -1933,22 +1918,24 @@ public final class AffixWorkshopScreen extends Screen {
 
             int rateCol = totalSuccess >= 75 ? ScreenChromeRenderer.LIME
                     : (totalSuccess >= 40 ? ScreenChromeRenderer.YELLOW_HI : 0xFFFF7A59);
-            String bigText = "总升星成功率 " + totalSuccess + "%";
+            String bigText = tr("chip.success", totalSuccess);
             float baseScale = dataW >= 210 && dataH >= 34 ? 1.32f : 1.10f;
             ScreenChromeRenderer.drawScaledCentered(g, font, bigText,
                     dataX + dataW * 0.5f, G.dataTop + Math.max(10, dataH * 0.34f),
-                    baseScale * pulseScale, rateCol, true);
+                    fitScale(bigText, dataW - 8, baseScale * pulseScale), rateCol, true);
 
-            String detailFull = "同体系升星 " + preview.sameSysPct() + "% · 异体系升星 "
-                    + preview.diffSysPct() + "% · 失败 " + totalFail + "%"
-                    + (chipInsured ? "(保底)" : "");
-            String detailCompact = "同系" + preview.sameSysPct() + "% · 异系"
-                    + preview.diffSysPct() + "% · 败" + totalFail + "%";
-            String subText = font.width(detailFull) <= dataW - 8 ? detailFull : ellipsize(detailCompact, dataW - 8);
+            String detailFull = tr("chip.rates", preview.sameSysPct(), preview.diffSysPct(), totalFail);
+            if (chipInsured) {
+                detailFull = tr("chip.insured_rates", detailFull);
+            }
+            String subText = font.width(detailFull) <= dataW - 8 ? detailFull
+                    : tr("chip.rates_short", preview.sameSysPct(), preview.diffSysPct(), totalFail);
+            if (ScreenChromeRenderer.hit(mouseX, mouseY, dataX, G.dataTop, dataW, dataH)) {
+                hoveredCustomTooltip = List.of(Component.literal(bigText), Component.literal(detailFull));
+            }
             int subY = G.dataTop + Math.max(19, dataH - 11);
             ScreenChromeRenderer.drawScaledCentered(g, font, subText,
-                    dataX + dataW * 0.5f, subY,
-                    font.width(subText) > dataW - 6 ? 0.85f : 0.92f,
+                    dataX + dataW * 0.5f, subY, fitScale(subText, dataW - 8, 0.92f),
                     ScreenChromeRenderer.TEXT_SOFT, false);
         }
 
@@ -1961,31 +1948,21 @@ public final class AffixWorkshopScreen extends Screen {
         boolean coinPay = Coins.canPay(coins, totalCost, isQueen);
         boolean btnLit = !isActionLocked() && bizRefine && coinLit;
 
-        int hintW = L.btnX - 6 - L.midX;
-        if (hintW >= 44) {
-            String note;
-            int noteCol;
-            if (coreDef != null && coreDef.cost() >= 3) {
-                note = "已达最高星级";
-                noteCol = ScreenChromeRenderer.TEXT_MUTED;
-            } else if (bizRefine && !coinPay) {
-                note = "金币不足";
-                noteCol = ScreenChromeRenderer.TEXT_BAD;
-            } else if (bizRefine && !coinLit) {
-                note = "金币不足，点击将透支支付";
-                noteCol = 0xFFFFB259;
-            } else {
-                note = "点击中栏槽位可取回";
-                noteCol = ScreenChromeRenderer.TEXT_MUTED;
-            }
-            g.drawString(font, ellipsize(note, hintW), L.midX + 2, L.btnY + (L.btnH - 8) / 2, noteCol, true);
+        if (coreDef != null && coreDef.cost() >= 3) {
+            drawActionHint(g, L, mouseX, mouseY, tr("chip.max", 3), ScreenChromeRenderer.TEXT_MUTED);
+        } else if (bizRefine && !coinPay) {
+            drawActionHint(g, L, mouseX, mouseY, tr("cost.insufficient"), ScreenChromeRenderer.TEXT_BAD);
+        } else if (bizRefine && !coinLit) {
+            drawActionHint(g, L, mouseX, mouseY, tr("cost.overdraft"), 0xFFFFB259);
+        } else {
+            drawActionHint(g, L, mouseX, mouseY, tr("chip.remove"), ScreenChromeRenderer.TEXT_MUTED);
         }
 
         if (preview != null && preview.valid()) {
-            ScreenChromeRenderer.drawPriceButton(g, font, "开始精炼", totalCost,
+            ScreenChromeRenderer.drawPriceButton(g, font, priceLabel(L, tr("action.refine_chip"), totalCost), totalCost,
                     L.btnX, L.btnY, L.btnW, L.btnH, mouseX, mouseY, btnLit, ScreenChromeRenderer.BtnStyle.PINK);
         } else {
-            ScreenChromeRenderer.drawButton(g, font, "开始精炼",
+            ScreenChromeRenderer.drawButton(g, font, tr("action.refine_chip"),
                     L.btnX, L.btnY, L.btnW, L.btnH, mouseX, mouseY, false, ScreenChromeRenderer.BtnStyle.PINK);
         }
     }
@@ -2289,7 +2266,7 @@ public final class AffixWorkshopScreen extends Screen {
         if (showUnlock && ScreenChromeRenderer.hit(mouseX, mouseY, cx, unlockY, cw, unlockH)) {
             int shadowNeed = AffixRoller.unlockShadows(maxSlots);
             int unlockCoins = AffixRoller.unlockCoins(maxSlots);
-            if (countMaterial(findShadowCore()) < shadowNeed
+            if (countMaterial(AffixMaterial.SHADOW_CORE) < shadowNeed
                     || !Coins.canPay(coins, unlockCoins, ChipClientState.isQueen())) {
                 UiSound.cancel();
                 return true;
@@ -2342,7 +2319,7 @@ public final class AffixWorkshopScreen extends Screen {
                     int lockY = ry + (rowH - lockH) / 2;
                     if (ScreenChromeRenderer.hit(mouseX, mouseY, lockX, lockY, lockW, lockH)) {
                         if (!entry.locked() && lockedNonWuxing >= 2) {
-                            this.bannerMessage = "最多锁定 2 条非五行词条";
+                            this.bannerMessage = tr("forge.lock_limit");
                             this.bannerOk = false;
                             this.bannerSuccess = false;
                             this.bannerStartNs = System.nanoTime();
@@ -2477,7 +2454,7 @@ public final class AffixWorkshopScreen extends Screen {
             }
             int dustNeed = AffixRoller.refineDust(chosen.tier());
             int coinNeed = AffixRoller.refineCoins(chosen.tier());
-            if (countMaterial(findMoonDust()) < dustNeed
+            if (countMaterial(AffixMaterial.MOONLIGHT_DUST) < dustNeed
                     || !Coins.canPay(coins, coinNeed, ChipClientState.isQueen())) {
                 UiSound.cancel();
                 return true;
@@ -2548,12 +2525,38 @@ public final class AffixWorkshopScreen extends Screen {
     // 像素绘图辅助工具
     // ==================================================================
 
+    private float fitScale(String text, int maxWidth, float scale) {
+        return Math.min(scale, Math.max(1, maxWidth) / (float) Math.max(1, font.width(text)));
+    }
+
+    private String priceLabel(Layout L, String label, int cost) {
+        // drawPriceButton 还会绘制金额、3px 间距和 10px 金币图标。
+        return ellipsize(label, L.btnW - 21 - font.width(" -" + cost));
+    }
+
+    private void drawActionHint(GuiGraphics g, Layout L, int mouseX, int mouseY, String hint, int color) {
+        int space = L.btnX - 6 - L.midX;
+        if (space >= 44) {
+            g.drawString(font, ellipsize(hint, space), L.midX + 2, L.btnY + (L.btnH - 8) / 2, color, true);
+        }
+        if (!materialPopupOpen && ScreenChromeRenderer.hit(mouseX, mouseY, L.midX, L.btnY, L.midW, L.btnH)) {
+            hoveredCustomTooltip = List.of(Component.literal(hint));
+        }
+    }
+
     private void drawEmptyCenterHint(GuiGraphics g, int x, int y, int w, int h, String line1, String line2) {
-        int cy = y + h / 2;
-        String c1 = ellipsize(line1, w - 16);
-        String c2 = ellipsize(line2, w - 16);
-        g.drawString(font, c1, x + (w - font.width(c1)) / 2, cy - 10, ScreenChromeRenderer.TEXT_GOLD, true);
-        g.drawString(font, c2, x + (w - font.width(c2)) / 2, cy + 3, ScreenChromeRenderer.TEXT_MUTED, false);
+        var titleLines = font.split(Component.literal(line1), w - 16);
+        var hintLines = font.split(Component.literal(line2), w - 16);
+        int top = y + (h - (titleLines.size() + hintLines.size()) * font.lineHeight - 4) / 2;
+        for (var line : titleLines) {
+            g.drawString(font, line, x + (w - font.width(line)) / 2, top, ScreenChromeRenderer.TEXT_GOLD, true);
+            top += font.lineHeight;
+        }
+        top += 4;
+        for (var line : hintLines) {
+            g.drawString(font, line, x + (w - font.width(line)) / 2, top, ScreenChromeRenderer.TEXT_MUTED, false);
+            top += font.lineHeight;
+        }
     }
 
     /** 缩放绘制物品图标（中心锚点），避免大槽图标发虚或错位。 */

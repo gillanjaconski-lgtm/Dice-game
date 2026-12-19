@@ -215,13 +215,13 @@ public final class LotteryScreen extends Screen {
         int headerBottom = ScreenChromeRenderer.drawShopHeader(g, font, L.px, L.py, L.pw,
                 Component.translatable("gui.dice_game.lottery").getString(), coins);
         // ★ 筒灯散射光 + 悬浮类 3D 旋转奖品卡（单抽 1 张 / 十连 10 张竖扇形零散、必定含 1 张技能卡）
-        drawShowcase(g, L, headerBottom);
+        drawShowcase(g, L, headerBottom + 4);
 
         boolean isQueen = ChipClientState.isQueen();
         boolean litOne = Coins.isButtonLit(coins, priceOne, isQueen);
         boolean litTen = Coins.isButtonLit(coins, priceTen, isQueen);
         // 左：买 1 张（白边金黄像素胶囊 + 金币图标与价格圆标）
-        ScreenChromeRenderer.drawGachaPillButton(g, font, "买 1 张", priceOne,
+        ScreenChromeRenderer.drawGachaPillButton(g, font, Component.translatable("gui.dice_game.lottery.draw", 1).getString(), priceOne,
                 L.oneX, L.oneY, L.pillW, L.pillH, mouseX, mouseY, litOne);
         // 中：离去（居中对称轴，下对齐）
         ScreenChromeRenderer.drawWhiteRimCapsuleButton(g, font,
@@ -230,7 +230,7 @@ public final class LotteryScreen extends Screen {
                 ScreenChromeRenderer.BLUE, ScreenChromeRenderer.BLUE_HI,
                 ScreenChromeRenderer.TEXT_WHITE, ScreenChromeRenderer.TEXT_WHITE);
         // 右：买 10 张（与左侧严格对称，下对齐）
-        ScreenChromeRenderer.drawGachaPillButton(g, font, "买 10 张", priceTen,
+        ScreenChromeRenderer.drawGachaPillButton(g, font, Component.translatable("gui.dice_game.lottery.draw", 10).getString(), priceTen,
                 L.tenX, L.tenY, L.pillW, L.pillH, mouseX, mouseY, litTen);
 
         if (pushed) {

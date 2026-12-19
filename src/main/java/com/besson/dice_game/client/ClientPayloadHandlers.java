@@ -3,6 +3,7 @@ package com.besson.dice_game.client;
 import com.besson.dice_game.DiceGameMod;
 import com.besson.dice_game.client.chip.ChipClientState;
 import com.besson.dice_game.client.chip.ChipStackClient;
+import com.besson.dice_game.client.dice.DiceRollAnimation;
 import com.besson.dice_game.client.shop.TransferScreen;
 import com.besson.dice_game.client.target.TargetScreen;
 import com.besson.dice_game.client.target.TargetSnapshotAssembler;
@@ -57,8 +58,10 @@ public final class ClientPayloadHandlers {
         TARGETS.dismiss(sessionId, snapshotId);
     }
 
-    /** 将服务端权威金币状态交给客户端余额 HUD。 */
+    /** 转账与能力配置共用余额。只收到金币变化时也要更新，不必再请求全量装配状态。 */
     public static void handleCoinState(CoinStatePayload payload) {
+        if (payload == null) return;
+        ChipClientState.coins = payload.balance();
         CoinBalanceHud.accept(payload);
     }
 
@@ -77,6 +80,7 @@ public final class ClientPayloadHandlers {
         ChipStackClient.clear();
         TransferScreen.clear();
         TileResultOverlay.clear();
+        DiceRollAnimation.clear();
     }
 
     /** 在客户端 action bar 展示服务端发来的本地化提示。 */

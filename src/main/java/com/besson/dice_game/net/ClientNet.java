@@ -1,5 +1,7 @@
 package com.besson.dice_game.net;
 
+import java.util.UUID;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -32,11 +34,15 @@ public final class ClientNet {
         send(payload);
     }
 
-    /** 发送合成屋卡牌制作请求到服务端（协议 v56）。 */
-    public static void sendCardCraft(String cardId) {
+    /** 在当前合成屋会话内请求制作一次。 */
+    public static void sendCardCraft(UUID sessionId, int requestId, String cardId) {
         if (cardId == null || cardId.isBlank()) {
             return;
         }
-        send(new CardCraftActionPayload(cardId));
+        send(new CardCraftActionPayload(sessionId, requestId, false, cardId));
+    }
+
+    public static void closeCardCraft(UUID sessionId) {
+        send(new CardCraftActionPayload(sessionId, 0, true, ""));
     }
 }

@@ -3,10 +3,10 @@ package com.besson.dice_game.block;
 import java.util.List;
 import java.util.Locale;
 
+import com.besson.dice_game.card.CardCraftSessions;
 import com.besson.dice_game.combat.duel.DuelTag;
 import com.besson.dice_game.data.Coins;
 import com.besson.dice_game.net.AffixWorkshopOpenPayload;
-import com.besson.dice_game.net.CardCraftOpenPayload;
 import com.besson.dice_game.net.ModPayloads;
 import com.besson.dice_game.util.Notify;
 import com.mojang.serialization.Codec;
@@ -116,6 +116,7 @@ public class TownStationBlock extends HorizontalDirectionalBlock {
         if (!(player instanceof ServerPlayer sp)) {
             return InteractionResult.CONSUME;
         }
+        CardCraftSessions.clear(sp);
         if (DuelTag.isDueling(sp)) {
             Notify.to(sp, "notice.dice_game.station_blocked_duel", 0xFFFF6666);
             return InteractionResult.CONSUME;
@@ -135,9 +136,17 @@ public class TownStationBlock extends HorizontalDirectionalBlock {
                         AffixWorkshopOpenPayload.TAB_FORGE,
                         AffixWorkshopOpenPayload.MODE_REFORGE));
             }
-            case SYNTHESIS_HOUSE -> PacketDistributor.sendToPlayer(sp, new CardCraftOpenPayload(Coins.get(sp)));
+            case SYNTHESIS_HOUSE -> CardCraftSessions.open(sp, pos);
         }
         return InteractionResult.CONSUME;
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
+        if (!level.isClientSide && kind == Kind.SYNTHESIS_HOUSE && !newState.is(this)) {
+            CardCraftSessions.removeHouse(level, pos);
+        }
+        super.onRemove(state, level, pos, newState, moved);
     }
 
     @Override

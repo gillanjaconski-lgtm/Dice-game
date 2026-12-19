@@ -10,7 +10,7 @@ import com.besson.dice_game.client.render.ScreenChromeRenderer;
 /**
  * 商店倒计时：与星斗场 / 岔路同一套观感（底部细条 + 星标 + 最后 5 秒提示音）。
  *
- * <p>服务端那边 {@code ShopManager} / {@code ChipShopManager} 的会话也是 45 秒，
+ * <p>服务端 {@code ShopManager} / {@code ChipShopManager} 的会话为 75 秒，
  * 这里只负责“让玩家看见还剩多久”。到点由界面自己 {@code onClose()}，
  * 服务端再挡一次（过期会话的购买包直接忽略），两边不互相依赖。</p>
  */
@@ -22,23 +22,26 @@ public final class ShopCountdown {
     private static final ResourceLocation STAR = ResourceLocation.fromNamespaceAndPath(
             DiceGameMod.MOD_ID, "textures/gui/arena2/star.png");
 
-    private long openAt = ClientClock.now();
+    private long expiresAt = ClientClock.now() + TIME_LIMIT_TICKS;
     private boolean warned;
 
     /** 重新开始计时（每次新开界面调一次） */
     public void reset() {
-        openAt = ClientClock.now();
+        expiresAt = ClientClock.now() + TIME_LIMIT_TICKS;
         warned = false;
     }
 
-    /** 收到服务端状态就顺延（服务端每次交互也会顺延，两边保持一致） */
-    public void touch() {
-        reset();
+    /** 同一截止时刻的状态更新不会重复播放提示音。 */
+    void syncDeadline(long serverDeadline) {
+        if (expiresAt != serverDeadline) {
+            expiresAt = serverDeadline;
+            warned = false;
+        }
     }
 
     /** 剩余秒数；<= 0 表示已到期 */
     float remain() {
-        long left = TIME_LIMIT_TICKS - (ClientClock.now() - openAt);
+        long left = expiresAt - ClientClock.now();
         return left / 20f;   // tick → 秒
     }
 

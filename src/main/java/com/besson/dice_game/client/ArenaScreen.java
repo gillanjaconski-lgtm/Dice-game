@@ -1960,6 +1960,9 @@ public class ArenaScreen extends Screen {
         S.koiCaFlowSeconds = 0f;
         S.koiCounterBakkai = false;   // ★ 2026-12：新一轮不再有「守方反击爆回」
         S.throwStage = 0;
+        // 换边后不能沿用上一轮的准备按键或未松开的防御/闪避按钮。
+        pressed = pressHandled = btnHeld = false;
+        choiceHeld = -1;
         btnHoldStartNs = 0L;
         btnHoldTriggered = false;
         btnHoldGoldTriggered = false;

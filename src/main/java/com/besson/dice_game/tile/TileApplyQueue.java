@@ -163,18 +163,22 @@ public final class TileApplyQueue {
         return stepId;
     }
 
-    /**
-     * §85：玩家是不是还停在某个「地块触发的界面」里。
-     *
-     * <p>地块逐格结算要等他关掉界面：否则会出现「筹码格还没选完，0.5 秒后直接被商店格顶掉」。</p>
-     */
-    private static boolean uiBusy(ServerPlayer player) {
-        return com.besson.dice_game.shop.ChipShopManager.isOpen(player)
-                || com.besson.dice_game.shop.ShopManager.isOpen(player)
+    /** 恢复已付货架时也要避开其他交互，但不能把暂停中的岔路序列本身当成界面。 */
+    public static boolean otherInteractionOpen(ServerPlayer player) {
+        return com.besson.dice_game.shop.ShopManager.isOpen(player)
                 || com.besson.dice_game.lottery.Lottery.isOpen(player)
                 || com.besson.dice_game.combat.TargetSessions.isOpen(player)
-                // §95：岔路界面也占住地块链，否则队列里的突击格会在岔路界面之上再弹一层
-                || com.besson.dice_game.tile.CrossroadSession.isWaiting(player);
+                || CrossroadSession.isChoosing(player);
+    }
+
+    /** 主线、岔路共用。筹码店被意外换屏时，已付货架仍有优先选择权。 */
+    static boolean interactionBusy(ServerPlayer player) {
+        return com.besson.dice_game.shop.ChipShopManager.hasSession(player)
+                || otherInteractionOpen(player);
+    }
+
+    private static boolean uiBusy(ServerPlayer player) {
+        return interactionBusy(player) || CrossroadSession.isWaiting(player);
     }
 
     /**
@@ -217,7 +221,8 @@ public final class TileApplyQueue {
         }
         // §91 第二阶段：图标已经下发的那一格，等它消失之后再执行效果
         if (step.armed != null) {
-            if (now < step.applyAt) {
+            // 图标播放期间也可能打开了商店。保留原格，不重播、不提前结算。
+            if (now < step.applyAt || uiBusy(player)) {
                 return true;
             }
             Pending armed = step.armed;
@@ -303,13 +308,12 @@ public final class TileApplyQueue {
      * 所以动作执行时 {@link #hasPending(ServerPlayer)} 一定为 false —— 这正是
      * 「先播图片、再触发效果、最后才重掷」的时序保证。</p>
      */
-    private static void fireDrained(MinecraftServer server, UUID id) {
-        Deque<Runnable> actions = DRAINED.remove(id);
+    private static void fireDrained(ServerPlayer player) {
+        Deque<Runnable> actions = DRAINED.remove(player.getUUID());
         if (actions == null || actions.isEmpty()) {
             return;
         }
-        ServerPlayer player = server.getPlayerList().getPlayer(id);
-        if (player == null || player.isRemoved()) {
+        if (player.isRemoved()) {
             return;   // 人已下线：直接丢掉，不重掷
         }
         Runnable action;
@@ -381,7 +385,7 @@ public final class TileApplyQueue {
             DEFERRED.remove(id);
             return false;
         }
-        if (hasPending(player) || uiOpen(player)) {
+        if (hasPending(player) || uiBusy(player)) {
             if (now >= queue.deadline) {   // 约 5 分钟：只可能是逻辑 bug，记一条就丢弃，绝不强行执行
                 DiceGameMod.LOGGER.warn("[地块] 还有界面/批次没结束，放弃 {} 个排队动作",
                         queue.actions.size());
@@ -445,94 +449,41 @@ public final class TileApplyQueue {
         }
     }
 
-    /** 有没有界面正开着（这些界面都会占住地块链） */
-    private static boolean uiOpen(ServerPlayer player) {
-        return uiBusy(player)
-                || com.besson.dice_game.tile.CrossroadSession.isWaiting(player);
-    }
-
     /** 这个玩家还有没结算的地块批次（疾行重掷要等它清完） */
     public static boolean hasPending(ServerPlayer player) {
         Deque<Step> queue = PENDING.get(player.getUUID());
         return queue != null && !queue.isEmpty();
     }
 
-    /**
-     * 巡检：到点还没 ack 的，服务端直接结算。
-     *
-     * <p>每人每 tick 最多推进一批，避免一次性刷屏。</p>
-     */
-    /**
-     * 巡检：负责两件事。
-     *
-     * <ol>
-     *   <li>到点还没回执的批次 → 解除等待直接开始结算（§83：上限从 5 秒收到 1.5 秒）；</li>
-     *   <li>已解除等待的批次 → 按「一个图标播完再走下一格」的节奏把效果推出去。</li>
-     * </ol>
-     */
+    /** 每人每 tick 最多推进一批。回调可能增删批次，遍历玩家快照。 */
     public static void sweep(MinecraftServer server, long now) {
-        if (PENDING.isEmpty()) {
-            return;
-        }
-        List<UUID> stale = null;
-        for (Map.Entry<UUID, Deque<Step>> entry : PENDING.entrySet()) {
-            Step head = entry.getValue().peek();
-            if (head != null && !head.released && head.deadline <= now) {
-                if (stale == null) {
-                    stale = new ArrayList<>();
-                }
-                stale.add(entry.getKey());
-            }
-        }
-        if (stale != null) {
-            for (UUID id : stale) {
-                Deque<Step> queue = PENDING.get(id);
-                Step head = queue == null ? null : queue.peek();
-                if (head == null) {
-                    continue;
-                }
-                if (server.getPlayerList().getPlayer(id) == null) {
-                    PENDING.remove(id);   // 人已下线：丢掉，避免泄漏
-                    continue;
-                }
-                DiceGameMod.LOGGER.warn("[地块] 等待客户端 ack 超时（{} tick），服务端直接结算",
-                        TIMEOUT_TICKS);
-                head.released = true;
-                head.nextAt = now;
-            }
-        }
-
-        List<UUID> finished = null;
-        for (Map.Entry<UUID, Deque<Step>> entry : PENDING.entrySet()) {
-            Deque<Step> queue = entry.getValue();
-            Step head = queue.peek();
-            if (head == null || !head.released) {
-                continue;
-            }
-            ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+        if (PENDING.isEmpty()) return;
+        for (UUID id : new ArrayList<>(PENDING.keySet())) {
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
             if (player == null) {
-                if (finished == null) {
-                    finished = new ArrayList<>();
-                }
-                finished.add(entry.getKey());
-                continue;
-            }
-            if (!advance(player, head, now)) {
-                queue.poll();
-                if (finished == null) {
-                    finished = new ArrayList<>();
-                }
-                finished.add(entry.getKey());
+                clear(id);
+            } else {
+                tick(player, now);
             }
         }
-        if (finished != null) {
-            for (UUID id : finished) {
-                Deque<Step> queue = PENDING.get(id);
-                if (queue == null || queue.isEmpty()) {
-                    PENDING.remove(id);
-                    // G4：整队清空 = 这一批的图片全播完、效果全执行完 → 这时才允许疾行重掷
-                    fireDrained(server, id);
-                }
+    }
+
+    /** 推进该玩家队首。整队清空后才执行疾行等回调。 */
+    public static void tick(ServerPlayer player, long now) {
+        UUID id = player.getUUID();
+        Deque<Step> queue = PENDING.get(id);
+        Step head = queue == null ? null : queue.peek();
+        if (head == null) return;
+        if (!head.released) {
+            if (head.deadline > now) return;
+            DiceGameMod.LOGGER.warn("[地块] 等待客户端 ack 超时（{} tick），服务端直接结算", TIMEOUT_TICKS);
+            head.released = true;
+            head.nextAt = now;
+        }
+        if (!advance(player, head, now)) {
+            queue.poll();
+            if (queue.isEmpty() && PENDING.remove(id, queue)) {
+                fireDrained(player);
             }
         }
     }

@@ -103,25 +103,37 @@ public record AffixComponent(int maxSlots, List<AffixEntry> entries) {
      */
     public List<Component> buildTooltipLines() {
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.literal("词条 [" + usedSlots() + "/" + maxSlots + "]")
+        lines.add(Component.translatable("tooltip.dice_game.affix.slots", usedSlots(), maxSlots)
                 .withStyle(ChatFormatting.GRAY));
         for (AffixEntry entry : entries) {
             AffixDef def = AffixRegistry.byId(entry.affixId());
-            String text = def != null
-                    ? def.formatText(entry.tier(), entry.roll())
-                    : entry.affixId();
-            MutableComponent line = Component.literal("  [" + entry.tier().label() + "] " + text)
-                    .withStyle(style -> style.withColor(TextColor.fromRgb(entry.tier().rgb())));
+            AffixTier tier = entry.tier();
+            MutableComponent line = Component.literal("  [")
+                    .append(Component.translatable(tierTranslationKey(tier)))
+                    .append("] ")
+                    .append(def != null
+                            ? def.formatComponent(tier, entry.roll())
+                            : Component.literal(entry.affixId()))
+                    .withStyle(style -> style.withColor(TextColor.fromRgb(tier.rgb())));
             if (entry.locked()) {
-                line.append(Component.literal(" [锁]").withStyle(ChatFormatting.GOLD));
+                line.append(Component.translatable("tooltip.dice_game.affix.locked")
+                        .withStyle(ChatFormatting.GOLD));
             }
             lines.add(line);
         }
         int emptyCount = maxSlots - usedSlots();
         if (emptyCount > 0) {
-            lines.add(Component.literal("  ◇ 空词条槽 ×" + emptyCount)
+            lines.add(Component.translatable("tooltip.dice_game.affix.empty_slots", emptyCount)
                     .withStyle(ChatFormatting.DARK_GRAY));
         }
         return lines;
+    }
+
+    private static String tierTranslationKey(AffixTier tier) {
+        return switch (tier) {
+            case BLUE -> "tooltip.dice_game.affix.tier.blue";
+            case PURPLE -> "tooltip.dice_game.affix.tier.purple";
+            case GOLD -> "tooltip.dice_game.affix.tier.gold";
+        };
     }
 }

@@ -3,6 +3,7 @@ package com.besson.dice_game.lottery;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.function.DoubleSupplier;
 
 import com.besson.dice_game.DiceGameMod;
 import com.besson.dice_game.card.CardDef;
@@ -67,6 +68,23 @@ public final class Packs {
     private Packs() {
     }
 
+    enum Prize { CARD, SELECT, ROLE }
+
+    record Draw(Prize prize, DrawState state) {}
+
+    /** 只推进单张的计数与标记。保底时不取概率随机数，保持后续抽卡的取样顺序。 */
+    record DrawState(int pity, int draws, boolean firstPityDone, boolean selectDone) {
+        Draw draw(DoubleSupplier roll) {
+            int nextDraw = draws + 1;
+            boolean skill = (!firstPityDone && nextDraw >= FIRST_PITY)
+                    || pity >= PITY - 1 || roll.getAsDouble() < SKILL_CHANCE;
+            if (skill) {
+                return new Draw(selectDone ? Prize.ROLE : Prize.SELECT, new DrawState(0, nextDraw, true, true));
+            }
+            return new Draw(Prize.CARD, new DrawState(pity + 1, nextDraw, firstPityDone, selectDone));
+        }
+    }
+
     /**
      * 滚一个卡包（{@code count} 张内容），并把物品 NBT 写好。
      *
@@ -83,45 +101,25 @@ public final class Packs {
     public static void fill(ServerPlayer player, ItemStack pack, int count) {
         CompoundTag tag = tagOf(pack);
         ListTag list = new ListTag();
-        int pity = pity(player);
-        int draws = draws(player);
-        boolean firstPityDone = firstPityDone(player);
-        boolean selectDone = selectCardDone(player);
+        DrawState state = new DrawState(pity(player), draws(player), firstPityDone(player), selectCardDone(player));
         for (int i = 0; i < count; i++) {
-            draws++;
-            boolean skill;
-            if (!firstPityDone) {
-                // 首 10 抽保底（每玩家只生效一次）：第 10 抽必定是技能卡；
-                // 前 9 抽里一旦出了技能卡（概率 / 旧 40 抽保底都算），保底即视为「不再需要」。
-                skill = draws >= FIRST_PITY || pity >= PITY - 1 || RNG.nextDouble() < SKILL_CHANCE;
-                if (skill) {
-                    firstPityDone = true;
-                }
-            } else {
-                skill = pity >= PITY - 1 || RNG.nextDouble() < SKILL_CHANCE;
-            }
-            if (skill) {
-                pity = 0;
-                if (!selectDone) {
-                    // 第一张技能卡换成「自选卡」（每玩家只生效一次）
-                    list.add(StringTag.valueOf(ENTRY_SELECT));
-                    selectDone = true;
-                } else {
+            Draw result = state.draw(RNG::nextDouble);
+            state = result.state();
+            switch (result.prize()) {
+                case CARD -> list.add(StringTag.valueOf("card:" + randomCardId()));
+                case SELECT -> list.add(StringTag.valueOf(ENTRY_SELECT));
+                case ROLE -> {
                     int totalRoles = roleCount();
                     if (totalRoles > 0) {
                         list.add(StringTag.valueOf("role:" + (1 + RNG.nextInt(totalRoles))));
                     }
                 }
-            } else {
-                list.add(StringTag.valueOf("card:" + randomCardId()));
-                pity++;
             }
         }
-        // ★ 只有「连续 39 张没出技能卡」才触发保底：第 40 张必定是技能卡（十连没有额外保底）。
-        setPity(player, pity);
-        setDraws(player, draws);
-        setFirstPityDone(player, firstPityDone);
-        setSelectCardDone(player, selectDone);
+        setPity(player, state.pity());
+        setDraws(player, state.draws());
+        setFirstPityDone(player, state.firstPityDone());
+        setSelectCardDone(player, state.selectDone());
         tag.put(KEY_CONTENTS, list);
         pack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
     }

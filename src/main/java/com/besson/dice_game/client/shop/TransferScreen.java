@@ -51,12 +51,13 @@ public final class TransferScreen extends Screen {
     /** 「商人」专属对方金币列：名字 -> 金币 */
     private static final Map<String, Integer> COINS = new LinkedHashMap<>();
 
-    private final ShopCountdown countdown = new ShopCountdown();
+    private final ShopCountdown countdown;
     private boolean sliding;
     private double listScroll;
     public TransferScreen(Screen parent) {
         super(Component.translatable("gui.dice_game.transfer"));
         this.parent = parent;
+        this.countdown = parent instanceof ShopScreen shop ? shop.sessionCountdown() : new ShopCountdown();
         this.amount = TRANSFER_MIN;
     }
 
@@ -86,7 +87,6 @@ public final class TransferScreen extends Screen {
 
     @Override
     protected void init() {
-        countdown.reset();
         resetAmount();
         refreshTargets();
         // 星币可能已到账/被扣：把金额夹回当前额度，避免显示与服务端不一致
@@ -344,7 +344,7 @@ public final class TransferScreen extends Screen {
                     mx, my, canStore, ScreenChromeRenderer.BtnStyle.YELLOW);
         }
 
-        ScreenChromeRenderer.drawButton(g, font, "离去",
+        ScreenChromeRenderer.drawButton(g, font, Component.translatable("gui.dice_game.shop_leave").getString(),
                 L.leaveX, L.btnY, L.btnW, L.btnH,
                 mx, my, true, ScreenChromeRenderer.BtnStyle.BLUE);
 
@@ -378,8 +378,8 @@ public final class TransferScreen extends Screen {
         int innerW = L.listW - pad * 2;
         int innerH = L.listH - pad * 2;
         if (names.isEmpty()) {
-            String empty = Component.translatable("text.dice_game.transferscreen.3").getString();
-            g.drawString(font, empty, innerX + 4, innerY + 4, ScreenChromeRenderer.TEXT_MUTED, false);
+            ScreenChromeRenderer.drawWrapped(g, font, Component.translatable("text.dice_game.transferscreen.3"),
+                    innerX + 4, innerY + 4, innerW - 8, ScreenChromeRenderer.TEXT_MUTED, 10, 2);
             return;
         }
         int rowH = 22;

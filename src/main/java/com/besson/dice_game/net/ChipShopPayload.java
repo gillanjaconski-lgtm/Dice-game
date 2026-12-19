@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 /**
  * 服务端 -&gt; 客户端：筹码商店全量状态（§128 / §134 改版）。
  *
- * <p>参数 12 个，{@code StreamCodec.composite} 放不下，手写编解码。
+ * <p>完整货架使用手写编解码。只有 opening 快照允许打开界面。
  * <b>读写顺序必须严格一致</b>：§134 修过一个 bug —— 写的时候 offers、shields 两个字符串在最前，
  * 读的时候却把 shields 放在四个 int 之后，整条数据错位，界面价格显示成了 -96。</p>
  *
@@ -26,11 +26,12 @@ import net.minecraft.resources.ResourceLocation;
  * @param pointsUsed   已用点数
  * @param noMoreShield 是否已屏蔽到上限
  * @param bought       是否已付款（决定界面处于「购买前」还是「刷新 / 选择」阶段）
+ * @param expiresAt    服务端会话截止游戏刻，重新打开已付款货架不续期
  */
 public record ChipShopPayload(String offers, int coins, int price, int rerolls, int freeLeft,
                               String shields, int shieldCost, int rerollCost,
                               int pointsTotal, int pointsUsed, boolean noMoreShield,
-                              boolean bought)
+                              boolean bought, long sessionId, int revision, boolean opening, long expiresAt)
         implements CustomPacketPayload {
 
     public static final Type<ChipShopPayload> TYPE = new Type<>(
@@ -50,6 +51,10 @@ public record ChipShopPayload(String offers, int coins, int price, int rerolls, 
                 buf.writeVarInt(p.pointsUsed());
                 buf.writeBoolean(p.noMoreShield());
                 buf.writeBoolean(p.bought());
+                buf.writeVarLong(p.sessionId());
+                buf.writeVarInt(p.revision());
+                buf.writeBoolean(p.opening());
+                buf.writeVarLong(p.expiresAt());
             }, buf -> {
                 String offers = buf.readUtf(512);
                 String shields = buf.readUtf(256);
@@ -64,7 +69,8 @@ public record ChipShopPayload(String offers, int coins, int price, int rerolls, 
                 boolean noMoreShield = buf.readBoolean();
                 boolean bought = buf.readBoolean();
                 return new ChipShopPayload(offers, coins, price, rerolls, freeLeft, shields,
-                        shieldCost, rerollCost, pointsTotal, pointsUsed, noMoreShield, bought);
+                        shieldCost, rerollCost, pointsTotal, pointsUsed, noMoreShield, bought,
+                        buf.readVarLong(), buf.readVarInt(), buf.readBoolean(), buf.readVarLong());
             });
 
     @Override

@@ -1,12 +1,13 @@
 package com.besson.dice_game.entity;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 import com.besson.dice_game.DiceGameMod;
+import com.besson.dice_game.combat.ArenaBattles;
 import com.besson.dice_game.combat.ArenaDamage;
+import com.besson.dice_game.combat.ArenaStateSync;
+import com.besson.dice_game.combat.CombatCooldowns;
 import com.besson.dice_game.compat.touhoulittlemaid.TouhouLittleMaidCompat;
 
 import net.minecraft.core.particles.ParticleTypes;
@@ -86,20 +87,20 @@ import net.minecraft.world.phys.Vec3;
  *       青春少女一段（v ≤ {@link #MAX_SPEED}）按攻击力向下取整（v ≥ 1.0 保底 10），二段（v &gt; {@link #MAX_SPEED}）
  *       按 {@code floor(max(atk, 10) × (1 + x/6 + x²/3))}（{@code x = v − 1.2}，服务端受 {@link #MAX_SERVER_DAMAGE_SPEED} 封顶）；
  *       <b>静止 / 极低速（dmg ≤ 0）不造成伤害</b>；</li>
- *   <li><b>碰撞冷却</b>：同一个目标在 {@link #HIT_COOLDOWN_TICKS}（0.5s=10tick）内只吃一次伤害，
- *       否则每 tick 都判定会秒杀（用户明确要求「不能每 tick 都扣血」）；</li>
+ *   <li><b>碰撞冷却</b>：技能和效果牌摩托都使用车主对目标的决斗冷却，实际扣血才开始计时。
+ *       下马滑行沿用车主的冷却，伤害来源仍为空。</li>
  *   <li>伤害走 {@link ArenaDamage#apply}（星斗伤害的唯一出口），因此享受护盾 / 抗性等原版减伤，
  *       并且<b>触发 role_17 被动</b>（造成星斗伤害 → 补方块值）。</li>
  * </ul>
  *
  * <h2>生命周期</h2>
- * <p>{@link #MAX_LIFETIME} = 75s×20 = 1500 tick（lite 为 50s×20 = 1000 tick），到期 {@code dismiss()}。
+ * <p>技能摩托默认 {@value #MAX_LIFETIME} tick，呼啸摩托默认 {@value #LITE_LIFETIME} tick，到期 {@code dismiss()}。
  * 骑手死亡 / 保留期超时 / 决斗强制结束 → 一并 {@code dismiss()}。</p>
  */
 public class YouthMountEntity extends LivingEntity {
 
-    /** 生命上限：75s × 20 tick（★ 2026-11-23 用户要求：坐骑持续时间由 90s 改为 75s）。 */
-    public static final int MAX_LIFETIME = 75 * 20;
+    /** 青春少女主动技能召唤的摩托默认持续 60 秒，独立于主动冷却和效果牌时长。 */
+    public static final int MAX_LIFETIME = 60 * 20;
 
     /** lite 坐骑（呼啸摩托）默认生命上限：50s × 20 tick。 */
     public static final int LITE_LIFETIME = 50 * 20;
@@ -195,9 +196,6 @@ public class YouthMountEntity extends LivingEntity {
 
     /** 服务端伤害与速度上报合法硬封顶（格/tick）：覆盖青春少女满配 4 连冲极速（7.2），阻止异常暴伤与越界读数。 */
     public static final double MAX_SERVER_DAMAGE_SPEED = 7.2D;
-
-    /** 碰撞冷却表定期清理间隔（tick，2s），防止长期续杯缓慢积累过期 UUID。 */
-    private static final int HIT_COOLDOWN_CLEANUP_INTERVAL = 40;
 
     // ───────────────────────── 2026-11-22 台阶预抬升 ─────────────────────────
     /**
@@ -472,9 +470,6 @@ public class YouthMountEntity extends LivingEntity {
     /** 当前平滑后的倾斜角（度），客户端每 tick 更新并写入 {@link #DATA_LEAN}。★ 包级可见：{@link YouthMountFx} 读写。 */
     float currentLean = 0.0F;
 
-    /** 同一目标两次受击之间的冷却 tick（0.5s=10tick，防止每 tick 扣血秒杀）。 */
-    public static final int HIT_COOLDOWN_TICKS = 10;
-
     /** 同步字段：骑手（owner）的 UUID（客户端渲染 + 服务端校验归属）。 */
     private static final EntityDataAccessor<Optional<UUID>> DATA_OWNER =
             SynchedEntityData.defineId(YouthMountEntity.class, EntityDataSerializers.OPTIONAL_UUID);
@@ -516,9 +511,7 @@ public class YouthMountEntity extends LivingEntity {
     }
 
     /**
-     * ★ 2026-11-18 延长坐骑剩余寿命（tick）。口径是 {@code age > lifetimeTicks} 到期，
-     * 因此直接加 {@code lifetimeTicks} 即等价于「剩余时长 +addTicks」——即便坐骑已接近
-     * {@code lifetimeTicks}，加完也能续上。呼啸摩托对已骑乘的坐骑用它实现「剩余 +50s」。
+     * 增加总寿命，保持已过时间不变。呼啸摩托对已骑乘的坐骑用它实现「剩余 +50s」。
      */
     public void extendLifetime(int addTicks) {
         if (addTicks > 0) {
@@ -551,9 +544,6 @@ public class YouthMountEntity extends LivingEntity {
      */
     private int groundGraceTicks = 0;
 
-    /** 每个目标上次被撞的 gameTime（碰撞冷却）。key = 目标 UUID。仅服务端使用。 */
-    private final Map<UUID, Long> hitCooldown = new HashMap<>();
-
     /** 上一 tick 的位置（服务端碰撞用）：用于高速扫掠 AABB，避免隧道效应漏判。NaN=未初始化。 */
     private double lastCollisionX = Double.NaN;
     private double lastCollisionY = Double.NaN;
@@ -574,11 +564,9 @@ public class YouthMountEntity extends LivingEntity {
     private int age;
 
     /**
-     * ★ 2026-11-18 本次坐骑寿命（tick）：默认 {@link #MAX_LIFETIME}（full = 75s = 1500tick）。
+     * 本次坐骑寿命（tick）：技能摩托默认 {@link #MAX_LIFETIME}。
      * lite 模式（效果牌「呼啸摩托」）由 {@link #setLiteLifetime(int)} 设为 50s = 1000tick，
      * 也可由 {@link #extendLifetime(int)} 延长（呼啸摩托对已骑乘的坐骑「剩余时长 +50s」）。
-     *
-     * <p>判定口径：{@code age > lifetimeTicks} 到期。因此「增加 lifetimeTicks」= 「延长剩余寿命」。</p>
      */
     private int lifetimeTicks = MAX_LIFETIME;
 
@@ -587,7 +575,7 @@ public class YouthMountEntity extends LivingEntity {
      * 而是保留 {@link #DROP_GRACE_TICKS}（5s），保留期内可再次骑上（骑上即取消保留）。
      *
      * <p>{@code >0} = 处于保留倒计时中（当前主驾不在车上）；每 tick 递减，到 0 就 dismiss。
-     * 若保留期内坐骑【自身寿命】先到（{@code age > lifetimeTicks}，如技能 75s 到点）→ 仍直接消失，
+     * 若保留期内坐骑自身寿命先到，则直接消失，
      * 保留期不能延长真实寿命。</p>
      */
     private int dropGraceTicks = 0;
@@ -730,7 +718,7 @@ public class YouthMountEntity extends LivingEntity {
         YouthMountEntity mount = new YouthMountEntity(DiceGameMod.YOUTH_MOUNT.get(), rider.level());
         mount.setLite(lite);
         if (lite) {
-            // lite 摩托 50s = 1000tick（呼啸摩托）。full 保持 MAX_LIFETIME 默认 75s。
+            // 效果牌使用独立的 50s 寿命，即使骑手是青春少女。
             mount.setLiteLifetime(LITE_LIFETIME);
         }
         mount.setOwnerUuid(rider.getUUID());
@@ -963,18 +951,13 @@ public class YouthMountEntity extends LivingEntity {
             return;
         }
 
-        // ① 生命上限：到点结束（full 默认 75s = 1500tick；lite 默认 50s = 1000tick；可被 extendLifetime 延长）。
-        if (++this.age > this.lifetimeTicks) {
+        // ① 技能摩托与技能环同时归零。效果牌摩托保留原有的到期判定。
+        ++this.age;
+        if (this.isLite() ? this.age > this.lifetimeTicks : this.age >= this.lifetimeTicks) {
             DiceGameMod.LOGGER.info("[青春少女·坐骑] 达到 {}s 上限，结束（owner={}）",
                     this.lifetimeTicks / 20, uuidStr(this.getOwnerUuid()));
             dismiss();
             return;
-        }
-
-        // 定期清理已过期的碰撞冷却条目，防止长期续杯刷怪导致 hitCooldown 缓慢涨内存。
-        if (this.age % HIT_COOLDOWN_CLEANUP_INTERVAL == 0 && !this.hitCooldown.isEmpty()) {
-            long now = level.getGameTime();
-            this.hitCooldown.entrySet().removeIf(entry -> now - entry.getValue() >= HIT_COOLDOWN_TICKS);
         }
 
         // ② 主驾校验：统一按 owner 是否在乘客列表中判断（不依赖 passenger index == 0）。
@@ -1738,7 +1721,7 @@ public class YouthMountEntity extends LivingEntity {
         return this.entityData.get(DATA_WHEEL_ANGLE);
     }
 
-    /** 碰撞伤害：AABB 相交 + 每目标 0.5s 冷却 + 速度相关伤害（服务端合法极速封顶 + 瞬移保护）。 */
+    /** 骑行和下马滑行共用的服务端碰撞伤害，按车主和目标共享决斗冷却。 */
     private void applyCollisionDamage(ServerLevel level) {
         try {
             if (this.skipCollisionThisTick) {
@@ -1748,6 +1731,11 @@ public class YouthMountEntity extends LivingEntity {
             if (!Double.isFinite(this.serverMeasuredHSpeed) || this.serverMeasuredHSpeed <= 0.0D) {
                 return;
             }
+            UUID ownerId = this.getOwnerUuid().orElse(null);
+            if (ownerId == null) {
+                return; // 无主载具无法校验决斗冷却。
+            }
+            ServerPlayer rider = this.getControllingPassenger() instanceof ServerPlayer sp ? sp : null;
             // 服务端伤害用速度硬封顶（覆盖满配 4 连冲极速 7.2，阻止瞬移/异常包暴伤）。
             double hSpeed = Math.min(this.serverMeasuredHSpeed, MAX_SERVER_DAMAGE_SPEED);
             int dmg;
@@ -1765,9 +1753,8 @@ public class YouthMountEntity extends LivingEntity {
                 //   二段（v > MAX_SPEED=1.2）：base1 = max(floor(atk), 10)，x = v − 1.2，
                 //       M(v) = 1 + x/6 + x²/3（锚点：v=1.2→M=1.0, 2.7→M=2.0, 4.2→M=4.5, 5.7→M=8.5, 7.2→M=14.0），
                 //       dmg = floor(base1 × M(v))，v 受 MAX_SERVER_DAMAGE_SPEED(7.2) 硬封顶。
-                ServerPlayer yRider = (this.getControllingPassenger() instanceof ServerPlayer sp) ? sp : null;
-                double atk = (yRider != null)
-                        ? yRider.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)
+                double atk = (rider != null)
+                        ? rider.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)
                         : 0.0D;
                 int base1 = Math.max(10, (int) Math.floor(atk));
                 if (hSpeed <= MAX_SPEED) {
@@ -1789,7 +1776,6 @@ public class YouthMountEntity extends LivingEntity {
                 return;
             }
 
-            long now = level.getGameTime();
             // 扫掠 AABB：仅当上一 tick 坐标有限且位移在瞬移阈值以内时才合并，彻底杜绝巨型扫掠箱。
             AABB box = this.getBoundingBox().inflate(0.3D);
             if (Double.isFinite(this.lastCollisionX)
@@ -1807,21 +1793,19 @@ public class YouthMountEntity extends LivingEntity {
                 }
             }
 
-            net.minecraft.world.entity.Entity hurtSource = this.getControllingPassenger();
-            if (!(hurtSource instanceof ServerPlayer)) {
-                hurtSource = null;   // 下马滑行：无来源星斗伤害（ArenaDamage 返回无攻击者的 dice_game:arena）
-            }
-
+            // 滑行仍按车主 UUID 校验冷却，即使车主不在线。伤害来源保持 null，避免触发骑手被动。
+            ServerPlayer owner = rider != null ? rider : this.findOnlineOwner();
             for (LivingEntity target : level.getEntitiesOfClass(
-                    LivingEntity.class, box, e -> this.canHit(e))) {
-                Long last = hitCooldown.get(target.getUUID());
-                if (last != null && now - last < HIT_COOLDOWN_TICKS) {
+                    LivingEntity.class, box, e -> this.canHit(e, ownerId, owner))) {
+                UUID targetId = target.getUUID();
+                if (CombatCooldowns.isCooling(ownerId, targetId)
+                        || (target instanceof ServerPlayer && ArenaBattles.isInReentryCooldown(targetId))) {
                     continue;
                 }
-                hitCooldown.put(target.getUUID(), now);
-                // 仅当星斗伤害实际扣血（applied > 0）时才推飞、播粒子与音效，防止推飞 ArenaFreeze 冻结目标或无敌目标。
-                int applied = ArenaDamage.apply(target, hurtSource, dmg);
+                int applied = ArenaDamage.apply(target, rider, dmg);
                 if (applied > 0) {
+                    CombatCooldowns.start(ownerId, targetId);
+                    ArenaStateSync.send(owner, target);
                     Vec3 diff = target.position().subtract(this.position());
                     Vec3 dir = diff.lengthSqr() > 1.0E-6D ? diff.normalize() : Vec3.ZERO;
                     Vec3 push = dir.scale(Math.min(0.6D, hSpeed));
@@ -1847,7 +1831,7 @@ public class YouthMountEntity extends LivingEntity {
      * 可碰撞命中目标校验：排除非存活/已移除、自身、盔甲架、创造/旁观玩家、同车乘客/乘骑实体、
      * 车主本人、PvP 关闭时的玩家、队友不可伤玩家、车主驯服宠物及同主车万女仆（软联动零硬依赖）。
      */
-    private boolean canHit(LivingEntity e) {
+    private boolean canHit(LivingEntity e, UUID ownerId, ServerPlayer ownerPlayer) {
         if (e == null || e == this) {
             return false;
         }
@@ -1863,14 +1847,9 @@ public class YouthMountEntity extends LivingEntity {
         if (this.hasPassenger(e) || e.getVehicle() != null) {
             return false;
         }
-        if (this.isOwner(e)) {
+        if (ownerId.equals(e.getUUID())) {
             return false;
         }
-
-        UUID ownerId = this.getOwnerUuid().orElse(null);
-        LivingEntity controlling = this.getControllingPassenger();
-        net.minecraft.world.entity.player.Player ownerPlayer =
-                (controlling instanceof net.minecraft.world.entity.player.Player cp) ? cp : this.findOnlineOwner();
 
         if (e instanceof net.minecraft.world.entity.player.Player targetPlayer) {
             if (this.level().getServer() != null && !this.level().getServer().isPvpAllowed()) {
@@ -1885,16 +1864,16 @@ public class YouthMountEntity extends LivingEntity {
             if (ownerPlayer != null && tamable.isOwnedBy(ownerPlayer)) {
                 return false;
             }
-            if (ownerId != null && ownerId.equals(tamable.getOwnerUUID())) {
+            if (ownerId.equals(tamable.getOwnerUUID())) {
                 return false;
             }
         }
         if (e instanceof net.minecraft.world.entity.OwnableEntity ownable) {
-            if (ownerId != null && ownerId.equals(ownable.getOwnerUUID())) {
+            if (ownerId.equals(ownable.getOwnerUUID())) {
                 return false;
             }
         }
-        if (ownerId != null && isOwnedTouhouMaid(e, ownerId)) {
+        if (isOwnedTouhouMaid(e, ownerId)) {
             return false;
         }
         return true;

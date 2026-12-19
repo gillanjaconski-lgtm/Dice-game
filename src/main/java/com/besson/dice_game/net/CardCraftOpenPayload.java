@@ -1,5 +1,7 @@
 package com.besson.dice_game.net;
 
+import java.util.UUID;
+
 import com.besson.dice_game.DiceGameMod;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -8,18 +10,18 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
-/**
- * 服务端 -&gt; 客户端：打开「合成屋」卡牌制作界面（协议 v56）。
- *
- * @param coins 当前玩家权威金币数
- */
-public record CardCraftOpenPayload(int coins) implements CustomPacketPayload {
+/** 服务端打开合成屋，每次方块交互都会分配独立的会话 ID。 */
+public record CardCraftOpenPayload(UUID sessionId, int coins) implements CustomPacketPayload {
+
+    static final StreamCodec<RegistryFriendlyByteBuf, UUID> SESSION_CODEC =
+            StreamCodec.of((buf, id) -> buf.writeUUID(id), buf -> buf.readUUID());
 
     public static final Type<CardCraftOpenPayload> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath(DiceGameMod.MOD_ID, "card_craft_open"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, CardCraftOpenPayload> STREAM_CODEC =
             StreamCodec.composite(
+                    SESSION_CODEC, CardCraftOpenPayload::sessionId,
                     ByteBufCodecs.VAR_INT, CardCraftOpenPayload::coins,
                     CardCraftOpenPayload::new);
 

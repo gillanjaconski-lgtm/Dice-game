@@ -1,6 +1,8 @@
 package com.besson.dice_game.chip.layer;
 
 import com.besson.dice_game.DiceGameMod;
+import com.besson.dice_game.chip.ChipCounters;
+import com.besson.dice_game.chip.ChipLoadout;
 import com.besson.dice_game.net.ChipLayerPayload;
 
 import net.minecraft.core.Holder;
@@ -60,7 +62,9 @@ public final class ChipLayerSync {
                             || com.besson.dice_game.tile.DiceMods.isHurryPending(player),
                     playerAtk,
                     playerDef,
-                    playerHp));
+                    playerHp,
+                    ChipLoadout.equippedIds(player).contains(ChipCounters.PLATE_ID)
+                            ? ChipCounters.plateProgress(player) : -1));
         } catch (Exception e) {
             DiceGameMod.LOGGER.warn("[筹码] 层数同步失败：{}", e.toString());
         }

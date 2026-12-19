@@ -7,6 +7,8 @@ import javax.annotation.Nullable;
 
 import com.besson.dice_game.DiceGameMod;
 
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.Item;
 
 /**
@@ -17,8 +19,6 @@ public enum AffixMaterial {
     MOUNTAIN_CORE(
             "mountain_core",
             "山峦之核",
-            "倾向：防御、减伤、护甲、方块值、挖掘速度",
-            "获取：山地群系探索或挖掘深层矿脉获取，用于词条工坊淬炼",
             Set.of(
                     "chip_armor_flat",
                     "chip_dmg_reduce_flat",
@@ -31,8 +31,6 @@ public enum AffixMaterial {
     RIVER_TEAR(
             "river_tear",
             "川河之泪",
-            "倾向：疗愈层数、生命回复、受击疗愈",
-            "获取：河流与海洋群系探索或垂钓获取，用于词条工坊淬炼",
             Set.of(
                     "chip_hit_heal",
                     "chip_wuxing_wood",
@@ -44,8 +42,6 @@ public enum AffixMaterial {
     LAVA_EMBER(
             "lava_ember",
             "熔岩之烬",
-            "倾向：攻击力、效果牌伤害、进场标记",
-            "获取：下界或岩浆地貌探索获取，用于词条工坊淬炼",
             Set.of(
                     "chip_atk_flat",
                     "chip_atk_pct",
@@ -57,8 +53,6 @@ public enum AffixMaterial {
     TUNDRA_FROST(
             "tundra_frost",
             "冰原之霜",
-            "倾向：筹码冷却、主动技能冷却、效果牌冷却",
-            "获取：积雪与冰原群系探索获取，用于词条工坊淬炼",
             Set.of(
                     "chip_cd_flat",
                     "chip_skill_cd_pct",
@@ -71,8 +65,6 @@ public enum AffixMaterial {
     ATMOSPHERE_BREATH(
             "atmosphere_breath",
             "大气之息",
-            "倾向：移动速度、效果牌射程、充能上限与回复",
-            "获取：高空、高原或风息之地探索获取，用于词条工坊淬炼",
             Set.of(
                     "chip_move_speed",
                     "chip_card_range_flat",
@@ -86,8 +78,6 @@ public enum AffixMaterial {
     MOONLIGHT_DUST(
             "moonlight_dust",
             "月光之尘",
-            "倾向：赏金加成、进场悬赏；亦用于词条精炼升档",
-            "获取：夜间或末地探索与星斗事件获取，用于词条工坊淬炼",
             Set.of(
                     "chip_bounty_flat",
                     "chip_arena_bounty",
@@ -98,8 +88,6 @@ public enum AffixMaterial {
     SHADOW_CORE(
             "shadow_core",
             "阴影之核",
-            "倾向：金色机制词条权重提升；亦用于开启新词条槽",
-            "获取：深暗之域、地牢或高危生物掉落，用于词条工坊淬炼",
             Set.of(
                     "card_infinite_use",
                     "card_next_no_consume",
@@ -120,15 +108,13 @@ public enum AffixMaterial {
 
     private final String id;
     private final String cnName;
-    private final String biasDesc;
-    private final String obtainDesc;
+    private final String itemKey;
     private final Set<String> biasedAffixes;
 
-    AffixMaterial(String id, String cnName, String biasDesc, String obtainDesc, Set<String> biasedAffixes) {
+    AffixMaterial(String id, String cnName, Set<String> biasedAffixes) {
         this.id = id;
         this.cnName = cnName;
-        this.biasDesc = biasDesc;
-        this.obtainDesc = obtainDesc;
+        this.itemKey = "item." + DiceGameMod.MOD_ID + "." + id;
         this.biasedAffixes = biasedAffixes;
     }
 
@@ -136,16 +122,22 @@ public enum AffixMaterial {
         return id;
     }
 
+    /** 兼容服务端 AffixRoller 的纯文本回包。客户端应使用 displayName()。 */
     public String cnName() {
         return cnName;
     }
 
-    public String biasDesc() {
-        return biasDesc;
+    public MutableComponent displayName() {
+        return Component.translatableWithFallback(itemKey, cnName);
     }
 
-    public String obtainDesc() {
-        return obtainDesc;
+    public MutableComponent biasText() {
+        return Component.translatable(itemKey + ".bias");
+    }
+
+    /** 沿用已发布的 .obtain 键，内容仅说明工坊用途。 */
+    public MutableComponent usageText() {
+        return Component.translatable(itemKey + ".obtain");
     }
 
     /** 获取对应的已注册材料物品。 */

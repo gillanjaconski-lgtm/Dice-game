@@ -18,17 +18,15 @@ import net.minecraft.util.RandomSource;
  * 五种层数 / 资源的统一读写口。
  *
  * <p>铁律：**只有这里能写层数**。任何能力（筹码、技能卡、地块、悬赏）想改层数都走
- * {@link #add}/{@link #set}/{@link #spend}，这样夹上限与 S7 广播只有一处实现。</p>
+ * {@link #add}/{@link #set}/{@link #spend} 或 {@link #addPlateBounty}，统一夹上限与广播。</p>
  *
- * <p>2026-11-10 企划 §5 改版：赏金层数**不存成玩家身上的绝对值**，而是
- * 「筹码自带 + 事件增量」两段相加：</p>
+ * <p>赏金层数按来源相加：</p>
  * <ul>
  *   <li><b>基础段（base）</b>：来自当前装配的筹码（{@code 小袋金币 = 5}）。装备即生效、
  *       卸下即时减少，由 {@link ChipLoadout#equippedIds} 实时求和，不落盘。</li>
- *   <li><b>增量段（volatile）</b>：事件给的层数（悬赏令 +1、骰点累计…）。
- *       疗愈 / 电量 / 方块值落盘到 {@link LayerKind#key()}；<b>赏金自 2026-12-05 起不落盘</b>，
- *       增量段与「筹码自带层数被偷偏移」一起放进会话级的 {@link BountySessionStore}
- *       （下线 / 关服即清，旧 NBT 键不再读写）。</li>
+ *   <li><b>事件增量</b>：测重压力板已兑得的赏金单独跟随玩家存档，卸下仍保留。
+ *       其余赏金增量和基础段被偷偏移由 {@link BountySessionStore} 按会话保存。
+ *       疗愈 / 电量 / 方块值仍落盘到 {@link LayerKind#key()}。</li>
  * </ul>
  *
  * <p>方块值（{@code BLOCK}）按企划 §17 改为「上限由筹码提供、最高 20、未装方块系筹码时上限为 0」，
@@ -49,6 +47,8 @@ public final class LayerStore {
     public static final int BLOCK_CAP = 20;
     /** 金克木：疗愈层数获取效率 -50% 的小数余量持久化键（避免吞单层或白送） */
     private static final String KEY_HEAL_HALF_REM = "dice_game_heal_half_rem";
+    /** 测重压力板实际兑得、尚未被扣除的赏金。骰点余数由 ChipCounters 独立保存。 */
+    private static final String KEY_PLATE_BOUNTY = "dice_game_plate_bounty";
 
     /**
      * 青春少女（role_17）<b>被动：骑乘任意摩托期间</b>的方块值上限临时加成（+6）。
@@ -201,23 +201,29 @@ public final class LayerStore {
         return true;
     }
 
-    /**
-     * 事件累计出来的增量。
-     *
-     * <p><b>2026-12-05</b>：{@link LayerKind#BOUNTY} 改走会话级存储（{@link BountySessionStore}），
-     * 不再读玩家 NBT；其余种类仍落盘。</p>
-     */
+    private static int plateBounty(ServerPlayer player) {
+        return player == null ? 0 : Math.clamp(player.getPersistentData().getInt(KEY_PLATE_BOUNTY), 0, SOFT_CAP);
+    }
+
+    /** 可扣的事件增量。赏金含压力板已兑层数与普通会话增量，两者都只计一次。 */
     public static int volatileLayers(ServerPlayer player, LayerKind kind) {
         if (kind == LayerKind.BOUNTY) {
-            return BountySessionStore.volatileLayers(player);
+            return (int) Math.min(SOFT_CAP, (long) plateBounty(player) + BountySessionStore.volatileLayers(player));
         }
         return Math.max(0, player.getPersistentData().getInt(kind.key()));
     }
 
-    /** 写增量段：赏金走会话级存储，其余落玩家 NBT。 */
+    /** 普通增长只写会话。扣赏金先用会话增量，再扣压力板，避免被偷后重装或重登补回。 */
     private static void putVolatile(ServerPlayer player, LayerKind kind, int value) {
         if (kind == LayerKind.BOUNTY) {
-            BountySessionStore.setVolatileLayers(player, value);
+            int saved = plateBounty(player);
+            // drain 可从基础段透支。会话负偏移与持久层数分开，普通加层不会用存量去填偏移。
+            int offset = Math.min(0, BountySessionStore.volatileLayers(player));
+            int kept = Math.clamp((long) value - offset, 0, saved);
+            if (kept != saved) {
+                player.getPersistentData().putInt(KEY_PLATE_BOUNTY, kept);
+            }
+            BountySessionStore.setVolatileLayers(player, value - kept);
             return;
         }
         player.getPersistentData().putInt(kind.key(), value);
@@ -325,6 +331,35 @@ public final class LayerStore {
         return sum;
     }
 
+    /** 木克土只限制新增赏金，不倒扣已有层数。 */
+    private static int limitBounty(ServerPlayer player, int before, int target) {
+        if (target > before && WuxingRules.hasWoodOverEarth(player)) {
+            return Math.min(target, Math.max(before, get(player, LayerKind.HEAL)));
+        }
+        return target;
+    }
+
+    /** 只持久化本次掷骰实际获准增加的赏金。返回是否已随赏金变化推送层数快照。 */
+    public static boolean addPlateBounty(ServerPlayer player, int gain) {
+        if (player == null || gain <= 0) {
+            return false;
+        }
+        int before = get(player, LayerKind.BOUNTY);
+        int target = (int) Math.min(SOFT_CAP, (long) before + gain);
+        int after = limitBounty(player, before, target);
+        if (after <= before) {
+            return false;
+        }
+        // 基础段被扣后再卸下，旧负偏移可能比现有层数还大。抹去低于零的部分，避免吞掉新赏金。
+        if (before == 0 && BountySessionStore.volatileLayers(player) < 0) {
+            BountySessionStore.setVolatileLayers(player, -base(player, LayerKind.BOUNTY) - plateBounty(player));
+        }
+        int saved = Math.clamp((long) plateBounty(player) + after - before, 0, SOFT_CAP);
+        player.getPersistentData().putInt(KEY_PLATE_BOUNTY, saved);
+        onLayerSet(player, LayerKind.BOUNTY, after);
+        return true;
+    }
+
     /**
      * 直接设值（会夹到 0..cap）。只写增量段，基础段由装备决定。
      *
@@ -346,10 +381,8 @@ public final class LayerStore {
             return before;
         }
         int target = Math.max(0, Math.min(cap, value));
-        // 木克土：赏金增加上限不超过当前疗愈层数（已高于疗愈的现有赏金绝不扣除）
-        if (kind == LayerKind.BOUNTY && player != null && target > before && WuxingRules.hasWoodOverEarth(player)) {
-            int woodCap = Math.max(before, get(player, LayerKind.HEAL));
-            target = Math.min(target, woodCap);
+        if (kind == LayerKind.BOUNTY) {
+            target = limitBounty(player, before, target);
         }
         int base = base(player, kind);
         int vol = Math.max(0, target - base);
@@ -358,6 +391,11 @@ public final class LayerStore {
             return before;
         }
         putVolatile(player, kind, vol);
+        onLayerSet(player, kind, after);
+        return after;
+    }
+
+    private static void onLayerSet(ServerPlayer player, LayerKind kind, int after) {
         // 土生金：赏金变化可能改变充能上限，先截断再统一推送
         if (kind == LayerKind.BOUNTY) {
             clampChargeToCap(player, false);
@@ -372,7 +410,6 @@ public final class LayerStore {
                 com.besson.dice_game.adv.Achievements.award(player, "bounty_layer", "bounty");
             }
         }
-        return after;
     }
 
     /** 加层（delta 可为负），在 long 中计算防 int 溢出，返回实际写入后的值 */

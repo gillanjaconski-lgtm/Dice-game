@@ -13,6 +13,8 @@ public final class LayerClientState {
 
     public static int heal;
     public static int bounty;
+    /** 已累计的地块骰点余数，未装测重压力板时为 -1。 */
+    public static int plateProgress = -1;
     public static int charge;
     public static int block;
     public static int blockCap;
@@ -47,6 +49,7 @@ public final class LayerClientState {
     public static void apply(ChipLayerPayload p) {
         heal = p.heal();
         bounty = p.bounty();
+        plateProgress = p.plateProgress();
         charge = p.charge();
         block = p.block();
         blockCap = p.blockCap();
@@ -63,6 +66,7 @@ public final class LayerClientState {
     public static void clear() {
         heal = 0;
         bounty = 0;
+        plateProgress = -1;
         charge = 0;
         block = 0;
         blockCap = 0;

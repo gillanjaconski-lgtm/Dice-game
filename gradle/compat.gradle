@@ -1,0 +1,64 @@
+import java.security.MessageDigest
+
+// 公开发行文件的项目 ID、版本 ID 与 SHA-256。只作为编译输入，不向运行时或成品传播。
+def releases = [
+    'create-1.21.1-6.0.10.jar': ['LNytGWDc', 'UjX6dr61', 'ef87fe5709f1ba1f5b8bb20a2925b5afb4669e178fd6d8bf10c167759eefe37a'],
+    'geckolib-neoforge-1.21.1-4.9.4.jar': ['8BmcQJ2H', 'nxAPSFAR', '5f5d93386b6a660439a77c5cfda67b47a957864a3a6462a015bcc8402bfbb5b3'],
+    'iris-neoforge-1.8.14-beta.1+mc1.21.1.jar': ['YL57xq9U', 'KduFYu4t', '60d5f8bf52f25e9986440f4a4270a6bd986d9cff994510e1108ac1547063b314']
+]
+def embedded = ['flywheel-neoforge-1.21.1-1.0.6.jar', 'ponder-neoforge-1.0.82+mc1.21.1.jar', 'Registrate-MC1.21-1.3.0+67.jar']
+def compatDir = providers.gradleProperty('compatDir').orElse('libs').get()
+def artifacts = configurations.create('compatArtifacts') {
+    canBeResolved = true
+    canBeConsumed = false
+    transitive = false
+}
+def releaseFiles = repositories.ivy {
+    name = 'ModrinthReleaseFiles'
+    url = uri('https://cdn.modrinth.com/data/')
+    patternLayout { artifact '[organisation]/versions/[revision]/[module].[ext]' }
+    metadataSources { artifact() }
+}
+repositories.exclusiveContent {
+    forRepositories(releaseFiles)
+    filter { releases.values().each { release -> includeGroup(release[0]) } }
+}
+releases.each { name, release ->
+    def local = file(compatDir + '/' + name)
+    // 支持已下载的原版发行文件，离线构建可传 -PcompatDir=目录。
+    dependencies.add('compatArtifacts', local.isFile() ? files(local) : "${release[0]}:${name - '.jar'}:${release[1]}@jar")
+}
+
+def output = layout.buildDirectory.dir('compat-libs')
+// Ivy 缓存将版本 ID 追加到文件名，离线文件保留发行名。校验和输出使用同一规范名。
+def releaseName = { String name ->
+    releases.find { original, release ->
+        name == original || name == "${original - '.jar'}-${release[1]}.jar"
+    }?.key
+}
+def prepareCompat = tasks.register('prepareCompat', Sync) {
+    description = '校验可选模组并提取 Create 随包提供的三个编译库'
+    inputs.property('releases', releases)
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    into(output)
+    from(artifacts) { rename { name -> releaseName(name) } }
+    from({ zipTree(artifacts.files.find { it.name.startsWith('create-') }) }) {
+        embedded.each { include "META-INF/jarjar/$it" }
+        eachFile { details -> details.path = details.name }
+        includeEmptyDirs = false
+    }
+    doFirst {
+        artifacts.files.each { input ->
+            def sum = MessageDigest.getInstance('SHA-256').digest(input.bytes).encodeHex().toString()
+            if (releases[releaseName(input.name)]?.get(2) != sum) {
+                throw new GradleException("编译依赖 SHA-256 不符，请核对 ${input.name} 的发行版本")
+            }
+        }
+    }
+    doLast {
+        (releases.keySet() + embedded).each { name ->
+            if (!output.get().file(name).asFile.isFile()) throw new GradleException("缺少编译库 ${name}")
+        }
+    }
+}
+dependencies.add('compileOnly', files(prepareCompat).asFileTree.matching { include '*.jar' })

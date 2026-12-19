@@ -36,7 +36,9 @@ import com.besson.dice_game.net.RoleCardUnequipPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -136,7 +138,7 @@ public class ChipAssemblyScreen extends Screen {
     private record OwnedRoleCard(int roleId, int level, boolean potential, int count, boolean equipped, ItemStack stack) {
     }
     public ChipAssemblyScreen() {
-        super(Component.literal("能力配置"));
+        super(Component.translatable("gui.dice_game.assembly.title"));
         this.viewer = Minecraft.getInstance().player;
     }
 
@@ -354,7 +356,7 @@ public class ChipAssemblyScreen extends Screen {
         return ChipClientState.equipped() ? ChipClientState.rolePotential : previewPotential;
     }
     private String roleName(int id) {
-        return id >= 1 && id <= RoleCards.count() ? RoleCards.name(id - 1) : "未装备技能卡";
+        return id >= 1 && id <= RoleCards.count() ? RoleCards.name(id - 1) : I18n.get("gui.dice_game.assembly.role.unequipped");
     }
 
     private static ItemStack chipStack(String id) {
@@ -380,7 +382,7 @@ public class ChipAssemblyScreen extends Screen {
         if (systems.contains(def.system()) || systems.size() < ChipDefs.MAX_SYSTEMS) {
             return null;
         }
-        return "最多同时装备 2 个不同体系的筹码（通用不计入）";
+        return I18n.get("gui.dice_game.assembly.chip.system_limit", ChipDefs.MAX_SYSTEMS);
     }
 
     private boolean canEquipChip(ChipDef def) {
@@ -611,12 +613,12 @@ public class ChipAssemblyScreen extends Screen {
         int brandX = B.px + 12;
         int brandY = mastTop + (mastH - 8) / 2;
         g.drawString(font, "✦", brandX, brandY, 0xFFD897FF, true);
-        g.drawString(font, "能力配置", brandX + 10, brandY, 0xFFE6E4FF, true);
+        drawFitted(g, getTitle().getString(), brandX + 10, brandY, B.tab0X - brandX - 14, 0xFFE6E4FF, true);
 
         // 居中三枚页签按钮（激活亮绿黑字、未选粉红白字，底边贴黑分割线）
-        drawTabButton(g, "筹码装配", B.tab0X, B.tabY, B.tabW, B.tabH, !roleMode && !selectorMode, mouseX, mouseY);
-        drawTabButton(g, "角色属性", B.tab1X, B.tabY, B.tabW, B.tabH, roleMode, mouseX, mouseY);
-        drawTabButton(g, "选择器", B.tab2X, B.tabY, B.tabW, B.tabH, selectorMode, mouseX, mouseY);
+        drawTabButton(g, I18n.get("key.dice_game.chip_assembly"), B.tab0X, B.tabY, B.tabW, B.tabH, !roleMode && !selectorMode, mouseX, mouseY);
+        drawTabButton(g, I18n.get("gui.dice_game.assembly.tab.role"), B.tab1X, B.tabY, B.tabW, B.tabH, roleMode, mouseX, mouseY);
+        drawTabButton(g, I18n.get("key.dice_game.target_settings"), B.tab2X, B.tabY, B.tabW, B.tabH, selectorMode, mouseX, mouseY);
 
         // 右上角放大金币
         CoinAmountRenderer.drawBalanceRight(g, font, B.px + B.pw - 10, mastTop + mastH / 2, ChipClientState.coins);
@@ -640,8 +642,19 @@ public class ChipAssemblyScreen extends Screen {
         g.fill(x, y, x + w, y + 2, ScreenChromeRenderer.INK);
         g.fill(x, y, x + 2, y + h, ScreenChromeRenderer.INK);
         g.fill(x + w - 2, y, x + w, y + h, ScreenChromeRenderer.INK);
-        int tw = font.width(label);
-        g.drawString(font, label, x + (w - tw) / 2, y + (h - 8) / 2, fg, !active);
+        float scale = fitScale(label, w - 8, 1f);
+        ScreenChromeRenderer.drawScaledCentered(g, font, label, x + w * 0.5f, y + h * 0.5f, scale, fg, !active);
+    }
+
+    private float fitScale(String text, int maxWidth, float preferred) {
+        return Math.min(preferred, Math.max(1, maxWidth) / (float) Math.max(1, font.width(text)));
+    }
+
+    /** 给同一行的数值或图标留出空间，返回实际绘制宽度。 */
+    private int drawFitted(GuiGraphics g, String text, int x, int y, int maxWidth, int color, boolean shadow) {
+        float scale = fitScale(text, maxWidth, 1f);
+        ScreenChromeRenderer.drawScaledString(g, font, text, x, y + 4f * (1f - scale), scale, color, shadow);
+        return Math.round(font.width(text) * scale);
     }
 
     // ==================================================================
@@ -712,11 +725,11 @@ public class ChipAssemblyScreen extends Screen {
         int usedPts = Math.max(0, ChipClientState.pointsUsed);
         int freePts = ChipClientState.pointsFree();
         boolean overCap = ChipClientState.isOverCapacity();
-        g.drawString(font, "筹码点数", B.leftX + 2, C.ptsLabelY,
-                overCap ? ScreenChromeRenderer.TEXT_BAD : ScreenChromeRenderer.TEXT_SOFT, false);
         String ptsRatio = overCap
-                ? (usedPts + "/" + totalPts + " (超容 " + freePts + ")")
+                ? I18n.get("gui.dice_game.assembly.chip.over_ratio", usedPts, totalPts, freePts)
                 : (usedPts + "/" + totalPts);
+        drawFitted(g, I18n.get("gui.dice_game.assembly.chip.points"), B.leftX + 2, C.ptsLabelY,
+                B.leftW - 8 - font.width(ptsRatio), overCap ? ScreenChromeRenderer.TEXT_BAD : ScreenChromeRenderer.TEXT_SOFT, false);
         int ptsCol = overCap ? ScreenChromeRenderer.TEXT_BAD
                 : (usedPts >= totalPts ? ScreenChromeRenderer.TEXT_GOLD : ScreenChromeRenderer.LIME);
         g.drawString(font, ptsRatio, B.leftX + B.leftW - 2 - font.width(ptsRatio), C.ptsLabelY,
@@ -750,15 +763,19 @@ public class ChipAssemblyScreen extends Screen {
             int tx = B.leftX + 6;
             int ty = C.eqDescY + 5;
             String eqName = ChipText.resolve(eqDef.label());
-            g.drawString(font, eqName, tx, ty, ScreenChromeRenderer.TEXT_GOLD, true);
+            String system = ChipText.systemName(eqDef.system());
+            // drawCostMeter 的体系名后有 6px 间隔，每段 14px、段间 2px。
+            int meterW = font.width(system) + 6 + Math.max(1, eqDef.cost()) * 16 - 2;
+            int nameW = B.leftW - 16 - meterW;
+            drawFitted(g, trimToWidthScaled(eqName, nameW, 0.8f), tx, ty, nameW, ScreenChromeRenderer.TEXT_GOLD, true);
             ScreenChromeRenderer.drawCostMeter(g, font, B.leftX + B.leftW - 6, ty + 4,
-                    eqDef.system().label(), eqDef.system().color(), eqDef.cost(), true);
+                    system, eqDef.system().color(), eqDef.cost(), true);
             Component desc = ChipText.parse(ChipText.colorSystems(ChipText.resolve(eqDef.desc())));
             int maxLines = Math.max(1, (C.eqDescH - 19) / 10);
             ScreenChromeRenderer.drawWrapped(g, font, desc, tx, ty + 12, B.leftW - 12,
                     ScreenChromeRenderer.TEXT_SOFT, 10, maxLines);
         } else {
-            ScreenChromeRenderer.drawWrapped(g, font, "点击左侧已装配的筹码查看说明",
+            ScreenChromeRenderer.drawWrapped(g, font, I18n.get("gui.dice_game.assembly.chip.equipped_hint"),
                     B.leftX + 6, C.eqDescY + 7, B.leftW - 12, ScreenChromeRenderer.TEXT_MUTED, 10, 2);
         }
 
@@ -767,7 +784,7 @@ public class ChipAssemblyScreen extends Screen {
         ScreenChromeRenderer.drawBorder(g, B.rightX + 2, C.detailY + 2, B.rightW - 4, C.detailH - 4, ScreenChromeRenderer.LOBBY_LINE, 1);
         int dx = B.rightX + 8;
         int dy = C.detailY + 6;
-        g.drawString(font, "筹码详情", dx, dy, ScreenChromeRenderer.TEXT_WHITE, true);
+        g.drawString(font, I18n.get("gui.dice_game.assembly.chip.details"), dx, dy, ScreenChromeRenderer.TEXT_WHITE, true);
 
         ChipDef selDef = selChip == null ? null : ChipDefs.byId(selChip);
         if (selDef != null) {
@@ -786,13 +803,13 @@ public class ChipAssemblyScreen extends Screen {
                 }
             }
             String nm = ChipText.resolve(selDef.label());
-            g.drawString(font, nm, dx + 28, headY + 2, ScreenChromeRenderer.TEXT_GOLD, true);
+            drawFitted(g, nm, dx + 28, headY + 2, B.rightW - 44, ScreenChromeRenderer.TEXT_GOLD, true);
             ScreenChromeRenderer.drawCostMeter(g, font, dx + 28, headY + 18,
-                    selDef.system().label(), selDef.system().color(), selDef.cost(), false);
+                    ChipText.systemName(selDef.system()), selDef.system().color(), selDef.cost(), false);
             int cd = ChipCooldownClient.remainSeconds(selDef.id());
             if (cd > 0) {
-                String cdTxt = "冷却 " + cd + "s";
-                g.drawString(font, cdTxt, B.rightX + B.rightW - 8 - font.width(cdTxt), headY + 2,
+                String cdTxt = I18n.get("gui.dice_game.assembly.chip.cooldown", cd);
+                g.drawString(font, cdTxt, B.rightX + B.rightW - 8 - font.width(cdTxt), dy,
                         ScreenChromeRenderer.TEXT_BAD, false);
             }
 
@@ -804,7 +821,7 @@ public class ChipAssemblyScreen extends Screen {
             int warnCol = ScreenChromeRenderer.TEXT_GOLD;
             if (!selEquipped) {
                 if (ChipClientState.isOverCapacity()) {
-                    warn = "筹码点数已超容（剩余 " + ChipClientState.pointsFree() + "），禁止装配新筹码，请先卸下部分筹码";
+                    warn = I18n.get("gui.dice_game.assembly.chip.over_capacity", ChipClientState.pointsFree());
                     warnCol = ScreenChromeRenderer.TEXT_BAD;
                 } else {
                     String sysFull = systemFullReason(selDef);
@@ -812,7 +829,7 @@ public class ChipAssemblyScreen extends Screen {
                         warn = sysFull;
                         warnCol = ScreenChromeRenderer.TEXT_BAD;
                     } else if (ChipClientState.pointsFree() < selDef.cost()) {
-                        warn = "剩余点数不足，请先卸下其他筹码";
+                        warn = I18n.get("gui.dice_game.assembly.chip.insufficient_points");
                         warnCol = ScreenChromeRenderer.TEXT_GOLD;
                     }
                 }
@@ -835,7 +852,7 @@ public class ChipAssemblyScreen extends Screen {
                         (float) detailScrollY, (float) detailMaxScrollY, (float) (descH / (double) contentH));
             }
         } else {
-            ScreenChromeRenderer.drawWrapped(g, font, "点选左侧槽位或下方背包筹码查看详情并装配 / 卸下。",
+            ScreenChromeRenderer.drawWrapped(g, font, I18n.get("gui.dice_game.assembly.chip.select_hint"),
                     dx, dy + 16, B.rightW - 16, ScreenChromeRenderer.TEXT_MUTED, 10, 3);
         }
 
@@ -852,9 +869,9 @@ public class ChipAssemblyScreen extends Screen {
         bagScrollX = Mth.clamp(bagScrollX, 0.0, bagMaxSc);
 
         if (bag.isEmpty()) {
-            String empty = "背包暂无可装配筹码";
-            g.drawString(font, empty, C.bagX + (C.bagW - font.width(empty)) / 2,
-                    C.bagY + (C.bagH - 8) / 2, ScreenChromeRenderer.TEXT_MUTED, false);
+            String empty = I18n.get("gui.dice_game.assembly.chip.empty");
+            ScreenChromeRenderer.drawScaledCentered(g, font, empty, C.bagX + C.bagW * 0.5f, C.bagY + C.bagH * 0.5f,
+                    fitScale(empty, stripW, 1f), ScreenChromeRenderer.TEXT_MUTED, false);
         } else {
             g.enableScissor(C.bagX + 3, C.bagY + 3, C.bagX + C.bagW - 3, C.bagY + C.bagH - 3);
             for (int i = 0; i < bag.size(); i++) {
@@ -907,13 +924,13 @@ public class ChipAssemblyScreen extends Screen {
         if (selDef != null && selEquipped) {
             actionEnabled = true;
             orbGlyph = "↓";
-            orbLabel = "卸下";
+            orbLabel = I18n.get("gui.dice_game.assembly.chip.remove");
             orbBg = ScreenChromeRenderer.BLUE;
             orbFg = ScreenChromeRenderer.TEXT_WHITE;
         } else {
             actionEnabled = selDef != null && canEquipChip(selDef);
             orbGlyph = "↑";
-            orbLabel = "装配";
+            orbLabel = I18n.get("gui.dice_game.assembly.chip.equip");
             orbBg = ScreenChromeRenderer.PINK;
             orbFg = ScreenChromeRenderer.TEXT_WHITE;
         }
@@ -964,16 +981,17 @@ public class ChipAssemblyScreen extends Screen {
                         R.cardX + (R.cardW - iconSz) / 2, R.cardY + (R.cardH - iconSz) / 2, iconSz);
             }
         } else {
-            g.drawCenteredString(font, "空槽", R.cardX + R.cardW / 2, R.cardY + R.cardH / 2 - 4, ScreenChromeRenderer.TEXT_MUTED);
+            g.drawCenteredString(font, I18n.get("gui.dice_game.assembly.role.slot_empty"), R.cardX + R.cardW / 2,
+                    R.cardY + R.cardH / 2 - 4, ScreenChromeRenderer.TEXT_MUTED);
         }
 
         // 右侧角色信息：角色名 + 同字号等级同行内联（宽度不够自动换行），下方突破状态
         String rName = roleName(roleId);
-        String lvStr = hasRole ? ("Lv." + level) : "";
-        float titleScale = 1.25f;
+        String lvStr = hasRole ? I18n.get("gui.dice_game.assembly.role.level", level) : "";
         int ix = R.infoX + 7;
         int iy = R.infoY + 6;
         int availTitleW = R.infoW - 12;
+        float titleScale = fitScale(rName, availTitleW, 1.25f);
         int nameW = Math.round(font.width(rName) * titleScale);
         int lvW = Math.round(font.width(lvStr) * titleScale);
         int gapW = 6;
@@ -983,8 +1001,7 @@ public class ChipAssemblyScreen extends Screen {
             ScreenChromeRenderer.drawScaledString(g, font, lvStr, ix + nameW + gapW, iy, titleScale, ScreenChromeRenderer.TEXT_GOLD, true);
             nextY = iy + Math.round(10 * titleScale) + 4;
         } else {
-            ScreenChromeRenderer.drawScaledString(g, font, trimToWidthScaled(rName, availTitleW, titleScale),
-                    ix, iy, titleScale, ScreenChromeRenderer.TEXT_WHITE, true);
+            ScreenChromeRenderer.drawScaledString(g, font, rName, ix, iy, titleScale, ScreenChromeRenderer.TEXT_WHITE, true);
             nextY = iy + Math.round(10 * titleScale) + 2;
             if (!lvStr.isEmpty()) {
                 ScreenChromeRenderer.drawScaledString(g, font, lvStr, ix, nextY, titleScale, ScreenChromeRenderer.TEXT_GOLD, true);
@@ -994,13 +1011,13 @@ public class ChipAssemblyScreen extends Screen {
         int tagW = 0;
         int tagY = nextY;
         if (hasRole) {
-            String stateTag = broken ? "已突破" : "未突破";
+            String stateTag = I18n.get(broken ? "gui.dice_game.assembly.role.unlocked" : "gui.dice_game.assembly.role.locked");
             int tagBg = broken ? 0xFF1F3C1E : 0xFF23253E;
             int tagFg = broken ? ScreenChromeRenderer.LIME : ScreenChromeRenderer.TEXT_MUTED;
-            tagW = font.width(stateTag) + 10;
+            tagW = Math.min(availTitleW - 24, font.width(stateTag) + 10);
             tagY = Math.min(R.infoY + R.infoH - 16, nextY);
             ScreenChromeRenderer.drawBox(g, ix, tagY, tagW, 13, tagBg, ScreenChromeRenderer.INK, 1);
-            g.drawString(font, stateTag, ix + 5, tagY + 3, tagFg, false);
+            drawFitted(g, stateTag, ix + 5, tagY + 3, tagW - 10, tagFg, false);
         }
 
         // 技能卡层数 / 印记：与快捷栏右侧同一套网格，画在技能卡槽右侧（角色信息块）的空位里。
@@ -1033,9 +1050,12 @@ public class ChipAssemblyScreen extends Screen {
         int colW = (B.leftW - 6) / 3;
         float statSc = B.leftW < 192 ? 0.86f : 1.0f;
         float statCy = R.statY + R.statH * 0.5f;
-        drawStatCellScaled(g, B.leftX + 3, statCy, colW, "攻击 ", String.valueOf(pAtk), ScreenChromeRenderer.PINK_HI, statSc);
-        drawStatCellScaled(g, B.leftX + 3 + colW, statCy, colW, "防御 ", String.valueOf(pDef), ScreenChromeRenderer.BLUE_HI, statSc);
-        drawStatCellScaled(g, B.leftX + 3 + colW * 2, statCy, colW, "生命 ", String.valueOf(pHp), ScreenChromeRenderer.LIME, statSc);
+        drawStatCellScaled(g, B.leftX + 3, statCy, colW, I18n.get("gui.dice_game.assembly.stat.attack"),
+                String.valueOf(pAtk), ScreenChromeRenderer.PINK_HI, statSc);
+        drawStatCellScaled(g, B.leftX + 3 + colW, statCy, colW, I18n.get("gui.dice_game.assembly.stat.defense"),
+                String.valueOf(pDef), ScreenChromeRenderer.BLUE_HI, statSc);
+        drawStatCellScaled(g, B.leftX + 3 + colW * 2, statCy, colW, I18n.get("gui.dice_game.assembly.stat.health"),
+                String.valueOf(pHp), ScreenChromeRenderer.LIME, statSc);
 
         // 第二道分割横线（紧邻上方三围栏，消除重叠双边框）
         g.fill(B.leftX + 2, R.skillDivY, B.leftX + B.leftW - 2, R.skillDivY + 2, ScreenChromeRenderer.INK);
@@ -1047,7 +1067,7 @@ public class ChipAssemblyScreen extends Screen {
         int skW = B.leftW - skPad * 2 - 4;
         int skH = Math.max(24, R.skillH - 10);
         if (!hasRole) {
-            ScreenChromeRenderer.drawWrapped(g, font, "点击左上技能卡槽切换并装备背包中的技能卡。",
+            ScreenChromeRenderer.drawWrapped(g, font, I18n.get("gui.dice_game.assembly.role.slot_hint"),
                     skX, skY, skW, ScreenChromeRenderer.TEXT_MUTED, 10, 4);
             skillMaxScrollY = 0;
         } else {
@@ -1076,7 +1096,7 @@ public class ChipAssemblyScreen extends Screen {
             int trW = B.rightW - trPad * 2 - 5;
             int trH = R.trackH - trPad * 2;
             if (!hasRole) {
-                g.drawCenteredString(font, "未选择技能卡", B.rightX + B.rightW / 2, R.trackY + R.trackH / 2 - 4,
+                g.drawCenteredString(font, I18n.get("gui.dice_game.assembly.role.unselected"), B.rightX + B.rightW / 2, R.trackY + R.trackH / 2 - 4,
                         ScreenChromeRenderer.TEXT_MUTED);
                 trackMaxScrollY = 0;
             } else {
@@ -1132,12 +1152,12 @@ public class ChipAssemblyScreen extends Screen {
                 : (showingEquipped ? Math.max(0, ChipClientState.needCoins) : RoleCurve.coinsToNext(level)));
         float xpRatio = broken ? 1f : (needExp <= 0 ? 1f : Mth.clamp(curExp / (float) needExp, 0f, 1f));
 
-        String xpLeftLabel = broken ? "已达到最高等级"
-                : (atCapForBreak ? "突破所需经验" : "下一级所需经验");
-        g.drawString(font, xpLeftLabel, B.rightX + 2, R.xpBarY - 12,
+        String xpLeftLabel = I18n.get(broken ? "gui.dice_game.assembly.xp.max"
+                : (atCapForBreak ? "gui.dice_game.assembly.xp.breakthrough" : "gui.dice_game.assembly.xp.next"));
+        String expNums = hasRole && !broken ? curExp + "/" + needExp : "";
+        drawFitted(g, xpLeftLabel, B.rightX + 2, R.xpBarY - 12, R.xpW - 8 - font.width(expNums),
                 broken ? ScreenChromeRenderer.LIME : ScreenChromeRenderer.TEXT_SOFT, false);
-        if (hasRole && !broken) {
-            String expNums = curExp + "/" + needExp;
+        if (!expNums.isEmpty()) {
             g.drawString(font, expNums, B.rightX + R.xpW - 2 - font.width(expNums), R.xpBarY - 12,
                     curExp >= needExp ? ScreenChromeRenderer.LIME : ScreenChromeRenderer.TEXT_GOLD, false);
         }
@@ -1151,9 +1171,10 @@ public class ChipAssemblyScreen extends Screen {
 
         if (hasRole && !broken) {
             int costY = R.xpBarY + R.xpBarH + 4;
-            String needLbl = "消耗金币：";
-            g.drawString(font, needLbl, B.rightX + 2, costY, ScreenChromeRenderer.TEXT_MUTED, false);
-            int cxIcon = B.rightX + 2 + font.width(needLbl);
+            String needLbl = I18n.get("gui.dice_game.assembly.role.coin_cost");
+            int labelW = drawFitted(g, needLbl, B.rightX + 2, costY, R.xpW - 19 - font.width(String.valueOf(needCoins)),
+                    ScreenChromeRenderer.TEXT_MUTED, false);
+            int cxIcon = B.rightX + 4 + labelW;
             g.blit(CoinAmountRenderer.COIN_TEXTURE, cxIcon, costY - 1, 10, 10, 0, 0, 118, 120, 118, 120);
             int cCol = coinLit ? ScreenChromeRenderer.TEXT_GOLD
                     : (coinPay ? 0xFFFF9E44 : ScreenChromeRenderer.TEXT_BAD);
@@ -1164,20 +1185,21 @@ public class ChipAssemblyScreen extends Screen {
         if (roleCardPickerMode) {
             if (!pickerFromBag && ChipClientState.equipped() && pickerRoleId == ChipClientState.roleId) {
                 ScreenChromeRenderer.drawStraightActionOrb(g, font, R.orbCx, R.orbCy, R.orbR,
-                        "↓", "收回", ScreenChromeRenderer.BLUE, ScreenChromeRenderer.LIME,
+                        "↓", I18n.get("gui.dice_game.assembly.role.recall"), ScreenChromeRenderer.BLUE, ScreenChromeRenderer.LIME,
                         ScreenChromeRenderer.TEXT_WHITE, ScreenChromeRenderer.LIME_TEXT,
                         mx, my, true);
             } else {
                 boolean canDeploy = pickerFromBag && pickerRoleId >= 1 && pickerRoleId <= RoleCards.count();
                 ScreenChromeRenderer.drawStraightActionOrb(g, font, R.orbCx, R.orbCy, R.orbR,
-                        "▶", "出击", ScreenChromeRenderer.YELLOW, ScreenChromeRenderer.LIME,
+                        "▶", I18n.get("gui.dice_game.assembly.role.deploy"), ScreenChromeRenderer.YELLOW, ScreenChromeRenderer.LIME,
                         ScreenChromeRenderer.LIME_TEXT, ScreenChromeRenderer.LIME_TEXT,
                         mx, my, canDeploy);
             }
         } else {
             boolean canAction = hasRole && !broken && curExp >= needExp && coinLit;
             String orbGlyph = broken ? "✓" : (atCapForBreak ? "✦" : "↑");
-            String orbLabel = broken ? "已突破" : (atCapForBreak ? "突破" : "升级");
+            String orbLabel = I18n.get(broken ? "gui.dice_game.assembly.role.max"
+                    : (atCapForBreak ? "gui.dice_game.assembly.role.breakthrough" : "gui.dice_game.assembly.role.level_up"));
             int orbFill = broken ? 0xFF213C24 : (atCapForBreak ? ScreenChromeRenderer.YELLOW : ScreenChromeRenderer.PINK);
             int orbText = broken ? ScreenChromeRenderer.LIME : (atCapForBreak ? ScreenChromeRenderer.LIME_TEXT : ScreenChromeRenderer.TEXT_WHITE);
             if (broken) {
@@ -1201,7 +1223,7 @@ public class ChipAssemblyScreen extends Screen {
         int gridW = B.rightW - pad * 2 - 5;
         int gridH = R.trackH - pad * 2;
         if (cards.isEmpty()) {
-            g.drawCenteredString(font, "背包暂无技能卡", B.rightX + B.rightW / 2, R.trackY + R.trackH / 2 - 4,
+            g.drawCenteredString(font, I18n.get("gui.dice_game.assembly.role.empty"), B.rightX + B.rightW / 2, R.trackY + R.trackH / 2 - 4,
                     ScreenChromeRenderer.TEXT_MUTED);
             cardPickerMaxScrollY = 0;
             return;
@@ -1245,7 +1267,7 @@ public class ChipAssemblyScreen extends Screen {
             }
 
             // 左上角 Lv.X 轻描边标签（z=200 确保位于物品图标之上）
-            String lvTag = "Lv." + c.level() + (c.potential() ? "✦" : "");
+            String lvTag = I18n.get("gui.dice_game.assembly.role.level", c.level()) + (c.potential() ? "✦" : "");
             g.pose().pushPose();
             g.pose().translate(tx + 3, ty + 3, 200f);
             g.pose().scale(0.72f, 0.72f, 1f);
@@ -1255,8 +1277,8 @@ public class ChipAssemblyScreen extends Screen {
 
             // 当前出战卡右上角标「出战」
             if (c.equipped()) {
-                String eqTag = "出战";
-                float sc = 0.68f;
+                String eqTag = I18n.get("gui.dice_game.assembly.role.active");
+                float sc = fitScale(eqTag, tileW - 11 - Math.round(font.width(lvTag) * 0.72f), 0.68f);
                 int bw = Math.round(font.width(eqTag) * sc) + 4;
                 int bh = 9;
                 int bx = tx + tileW - bw - 2;
@@ -1302,11 +1324,13 @@ public class ChipAssemblyScreen extends Screen {
         List<TrackRow> out = new ArrayList<>(7);
         for (int lv = 1; lv <= RoleCurve.MAX_LEVEL; lv++) {
             String raw = RoleUpgrades.textAt(roleIdx, kind, lv);
-            String txt = "Lv." + lv + " " + (raw == null || raw.isBlank() ? "基础成长" : raw);
+            String txt = I18n.get("gui.dice_game.assembly.track.level", lv,
+                    raw == null || raw.isBlank() ? I18n.get("gui.dice_game.assembly.track.base") : raw);
             out.add(new TrackRow(ChipUi.tex("dice_" + lv + ".png"), txt, level >= lv, false));
         }
         String pot = SkillTextLayout.resolvePotentialRaw(roleIdx);
-        String potTxt = "突破 " + (pot.isEmpty() ? "解锁潜能强化" : pot);
+        String potTxt = I18n.get("gui.dice_game.assembly.track.breakthrough",
+                pot.isBlank() ? I18n.get("gui.dice_game.assembly.track.unlock") : pot);
         out.add(new TrackRow(ChipUi.tex("potential.png"), potTxt, broken, true));
         return out;
     }
@@ -1318,7 +1342,9 @@ public class ChipAssemblyScreen extends Screen {
 
     private void drawStatCellScaled(GuiGraphics g, int x, float cy, int w,
                                     String label, String val, int valCol, float scale) {
-        int rawTotal = font.width(label) + font.width(val);
+        int labelW = font.width(label) + font.width(" ");
+        int rawTotal = labelW + font.width(val);
+        scale = Math.min(scale, (w - 2f) / rawTotal);
         float totalW = rawTotal * scale;
         float sx = x + (w - totalW) * 0.5f;
         float sy = cy - 4f * scale;
@@ -1326,7 +1352,7 @@ public class ChipAssemblyScreen extends Screen {
         g.pose().translate(sx, sy, 0f);
         g.pose().scale(scale, scale, 1f);
         g.drawString(font, label, 0, 0, ScreenChromeRenderer.TEXT_MUTED, false);
-        g.drawString(font, val, font.width(label), 0, valCol, true);
+        g.drawString(font, val, labelW, 0, valCol, true);
         g.pose().popPose();
     }
 
@@ -1343,7 +1369,7 @@ public class ChipAssemblyScreen extends Screen {
     }
 
     /**
-     * 富文本块逐字符自动折行排版与绘制（支持灰字删除线 + 亮绿新值）。
+     * 用字体的富文本折行保留英文单词边界、技能颜色和突破删除线。
      *
      * @return 总像素高度
      */
@@ -1351,64 +1377,18 @@ public class ChipAssemblyScreen extends Screen {
         int curY = startY;
         int lineH = 10;
         for (RichBlock blk : blocks) {
-            int curX = x;
-            if (blk.prefix() != null && !blk.prefix().isEmpty()) {
-                if (draw) {
-                    g.drawString(font, blk.prefix(), curX, curY, blk.prefixColor(), false);
-                }
-                curX += font.width(blk.prefix());
-            }
+            var text = Component.literal(blk.prefix()).withStyle(Style.EMPTY.withColor(blk.prefixColor() & 0xFFFFFF));
             for (RichRun run : blk.runs()) {
-                String text = run.text();
-                if (text == null || text.isEmpty()) {
-                    continue;
-                }
-                int i = 0;
-                while (i < text.length()) {
-                    char ch = text.charAt(i);
-                    if (ch == '\n') {
-                        curY += lineH;
-                        curX = x;
-                        i++;
-                        continue;
-                    }
-                    // 一次取尽量长的一段不超行宽（删除线片段尽量不断裂在半截）
-                    int avail = (x + maxW) - curX;
-                    int end = i;
-                    int segW = 0;
-                    while (end < text.length() && text.charAt(end) != '\n') {
-                        int cw = font.width(String.valueOf(text.charAt(end)));
-                        if (segW + cw > avail && end > i) {
-                            break;
-                        }
-                        if (segW + cw > avail && curX > x) {
-                            break;
-                        }
-                        segW += cw;
-                        end++;
-                    }
-                    if (end == i) {
-                        curY += lineH;
-                        curX = x;
-                        continue;
-                    }
-                    String piece = text.substring(i, end);
-                    if (draw) {
-                        g.drawString(font, piece, curX, curY, run.color(), false);
-                        if (run.strike()) {
-                            int pw = font.width(piece);
-                            g.fill(curX - 1, curY + 3, curX + pw + 1, curY + 5, ScreenChromeRenderer.TEXT_STRIKE);
-                        }
-                    }
-                    curX += font.width(piece);
-                    i = end;
-                    if (i < text.length() && text.charAt(i) != '\n') {
-                        curY += lineH;
-                        curX = x;
-                    }
-                }
+                text.append(Component.literal(run.text()).withStyle(Style.EMPTY
+                        .withColor(run.color() & 0xFFFFFF).withStrikethrough(run.strike())));
             }
-            curY += lineH + 4;
+            for (var line : font.split(text, maxW)) {
+                if (draw) {
+                    g.drawString(font, line, x, curY, ScreenChromeRenderer.TEXT_SOFT, false);
+                }
+                curY += lineH;
+            }
+            curY += 4;
         }
         return Math.max(lineH, curY - startY);
     }

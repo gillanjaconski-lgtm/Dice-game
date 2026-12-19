@@ -384,10 +384,11 @@ public final class ArenaBattle {
     private int mainSegment;
     private long lastThrowRequestSeq = -1;
     private int throwSlot = -1;
+    private ItemStack throwStack = ItemStack.EMPTY;
+    private final DuelDurability durability = new DuelDurability();
     private final Set<UUID> roundReadyPlayers = new HashSet<>();
     private long firstRoundRequestTick;
     private ServerPlayer pendingCancelRequester;
-    private boolean pendingCancelFinished;
     /** H3：主动发过逃跑/认输（finished=false）的参与者 UUID，幂等防重并跨反击轮保留认输方锁防。 */
     private final Set<UUID> forfeitRequesters = new HashSet<>();
     private End pendingEndReason, finalEndReason, deferredExceptionalEnd, forcedBypassDeathEnd;
@@ -687,7 +688,7 @@ public final class ArenaBattle {
      * 反击轮常被提前掐掉；现在两轮各 70 秒、互不共享）。</p>
      */
     public void extend() {
-        if (ended || rounds >= 2 || !counterAvailable || !roundComplete) {
+        if (!canStartCounter() || !roundComplete || !player.isAlive() || !target.isAlive()) {
             return;
         }
         // 消耗反击资源：玩家扣一层，生物不消耗（必须在换边前取「本轮守方」）。
@@ -712,6 +713,8 @@ public final class ArenaBattle {
         mainCompletionPublished=roundComplete=pursuitStarted=throwCommitted=deathObserved=false;
         committedPursuitEntries.clear();
         roundReadyPlayers.clear(); firstRoundRequestTick=0L; lastThrowRequestSeq=-1; throwSlot=-1;
+        throwStack = ItemStack.EMPTY;
+        counterAvailable = false;
         atkRolled = false;
         defRolled = false;
         atkDice = -1;
@@ -819,6 +822,9 @@ public final class ArenaBattle {
         // ★ 2026-12 修复「反击时双方生命条左右反转」：一律按 attackerEntity() / defenderEntity() 真实攻守取快照。
         ArenaStats.Vitals atkV = ArenaStats.capture(attackerEntity());
         ArenaStats.Vitals defV = ArenaStats.capture(defenderEntity());
+        // 与实际进入公式的攻击属性在同一时刻取样，换边不重采。
+        durability.capture(player);
+        if (defenderPlayer != null) durability.capture(defenderPlayer);
         // v30：先取纯净「局外基础面板」（不含星斗场进场额外攻击），供开场 0.3s 后做「基础 → 额外」两段跳变。
         int[] base = panelStats(false);
 
@@ -1563,7 +1569,7 @@ public final class ArenaBattle {
                 DiceGameMod.LOGGER.warn(
                         "[星斗场] 拒绝非法锦鲤守方模式值 koiMode={}（仅允许 0=常规 / 1=长按反攻），按常规结算：{}",
                         koiMode, dp.getName().getString());
-            } else if (!defense && koiMode == 1
+            } else if (!defense && koiMode == 1 && !ambushPlayed()
                     && com.besson.dice_game.data.RoleSeals.isKoi(dp)
                     && com.besson.dice_game.data.RoleSeals.koiLayers(dp) >= KongfuTrigger.DRUNK_THRESHOLD) {
                 // ★ 2026-12：爆回单场限用一次，且仅接受客户端长按闪避显式发出的 koiMode == 1
@@ -1711,7 +1717,7 @@ public final class ArenaBattle {
         if (salesmanOwed > 0) {
             int paid = com.besson.dice_game.data.Coins.take(sp, salesmanOwed);
             sp.displayClientMessage(net.minecraft.network.chat.Component
-                    .literal("「千金坠」结算：扣除 " + paid + " 金币（本次加攻 +" + salesmanOwed + "）")
+                    .literal("「千金坠」结算：扣除 " + paid + " 奖金（本次加攻 +" + salesmanOwed + "）")
                     .withStyle(net.minecraft.ChatFormatting.GOLD), false);
             DiceGameMod.LOGGER.info("[技能] 售货员 {} 「千金坠」战后扣币 {}（应扣 {}）",
                     sp.getName().getString(), paid, salesmanOwed);
@@ -2098,6 +2104,8 @@ public final class ArenaBattle {
         settling = true;
         boolean caKillDeferring = false;
         try {
+            // 直出 CA 没有普通 settle，衔接 CA 则与爆回共用一次攻击。
+            if (koiCaDirect && (!abnormalEnd || mainStartTick > 0)) durability.attack(pendingCaSource, pendingCaTarget);
             int dmg = pendingCaDamage;
             // 跳过受击无敌帧：CA 紧接在爆回多段之后，必须保证这一击生效
             pendingCaTarget.invulnerableTime = 0;
@@ -2258,7 +2266,10 @@ public final class ArenaBattle {
         originalAttackerId=attackerEntity().getUUID(); originalDefenderId=defenderEntity().getUUID();
         originalAttack=RangedAttackJudge.freeze(attackerEntity(),throwStage,level.getRandom());
         attackRanged=originalAttack.ranged();
-        if(attackerEntity() instanceof ServerPlayer sp && throwStage>0) throwSlot=sp.getInventory().selected;
+        if (attackerEntity() instanceof ServerPlayer sp && throwStage > 0) {
+            throwSlot = sp.getInventory().selected;
+            throwStack = sp.getItemInHand(originalAttack.selectedHand());
+        }
         // 锦鲤层数 ≥ 3 作为守方长按闪避触发「反攻（爆回）」分流：
         boolean koiRangedCounter = false;
         boolean koiMeleeFail = false;
@@ -2460,8 +2471,14 @@ public final class ArenaBattle {
         startSegment(mainSegment,startTick);
     }
 
+    private boolean ambushPlayed() {
+        // 只认服务端验牌、扣牌成功且本轮仍在攻方牌表里的突袭。
+        return attackerCards.stream().anyMatch(c -> c.isBuiltin("shadow_kill"));
+    }
+
     /** 守方是否还有反击资源：敌人生物永久，玩家消耗层数 */
     private boolean counterAvailable() {
+        if (rounds >= 2 || ambushPlayed() || (!isPvp() && player.isCreative())) return false;
         LivingEntity def = defenderEntity();
         // role_18 网络骇客主动：本场由骇客发起 → 守方无法反击（仿 BlackMarketBossAdapter 对称钩子）。
         // 用 sid 关联：NetHackerDuelDelay 在开战时把该场 sid 登记进 HACKER_DUELS。
@@ -2693,6 +2710,10 @@ public final class ArenaBattle {
         settling = true;
         try {
             commitOriginalThrow();
+            // 离线/停服时可能从准备阶段直接补算伤害，未出手不扣。正常出手不按段数或扣血量计。
+            if ((!abnormalEnd || mainStartTick > 0) && (originalAttack.throwStage() == 0 || pendingSource != attackerEntity())) {
+                durability.attack(pendingSource, pendingTarget);
+            }
             settleInternal();
         } finally {
             settling = false;
@@ -2872,6 +2893,12 @@ public final class ArenaBattle {
                     sid, caKillGuard);
             return;
         }
+        DamageResult result = caKillGuard ? caFormula : pendingFormula;
+        if (result != null) {
+            DiceGameMod.LOGGER.info("[星斗结算] sid={} 轮={} 源={} 目标={} 总攻={} 有效防={} 减防后={} 修正={} 公式={} 记账={} 剩余生命含黄心={}",
+                    sid, rounds, src.getId(), dst.getId(), result.attackTotal(), result.effectiveDefense(),
+                    result.panelDamage(), result.normal(), result.formulaDamage(), applied, defHp);
+        }
         ArenaBattleBroadcast.broadcastVitals(player, defenderPlayer,
                 sid, nextSeq(), rounds, applied, defHp, defMax, atkHp, atkMax, caKill,
                 actionId, caKillGuard ? 2 : mainSegment,
@@ -2951,9 +2978,12 @@ public final class ArenaBattle {
     private void throwHeldWeapon(ServerPlayer thrower, boolean charged) {
         ItemStack held = originalAttack.selectedHand()==net.minecraft.world.InteractionHand.OFF_HAND
                 ? thrower.getOffhandItem() : throwSlot>=0 ? thrower.getInventory().getItem(throwSlot) : ItemStack.EMPTY;
-        if (held.isEmpty() || !ItemStack.isSameItemSameComponents(held,originalAttack.selectedWeapon())) {
+        if (held != throwStack || held.isEmpty() || !ItemStack.isSameItemSameComponents(held, originalAttack.selectedWeapon())) {
             return;
         }
+        // 先校验判定时的投掷对象，再扣耐久，最后分栈，避免掉落副本满耐久或复制已损坏道具。
+        if (!abnormalEnd || mainStartTick > 0) durability.attack(thrower, defenderEntity());
+        if (held.isEmpty()) return;
         ItemStack toDrop = held.split(1);
         thrower.getInventory().setChanged();
         net.minecraft.world.phys.Vec3 look = thrower.getLookAngle().normalize();
@@ -3120,7 +3150,7 @@ public final class ArenaBattle {
                 }
                 return;
             }
-            if(pendingEndReason==null) pendingEndReason=pendingCancelFinished?End.FINISHED:End.CANCELLED;
+            if (pendingEndReason == null) pendingEndReason = End.CANCELLED;
         }
         boolean roundAdvanceReady = false;
         if(pendingEndReason==null && !roundReadyPlayers.isEmpty()) {
@@ -3164,14 +3194,9 @@ public final class ArenaBattle {
             return;
         }
         if (finished) {
-            // H3：演出播完通知仅在 roundComplete 已为 true 时受理，绝不允许在准备/抉择阶段强锁对手
-            if (!roundComplete) {
-                return;
-            }
-            if (pendingCancelRequester == null) {
-                pendingCancelRequester = who;
-                pendingCancelFinished = true;
-            }
+            // 正常播放完成只表示本端就绪。即使客户端没预见反击，也要按服务端判定
+            // 正常换边并开放新窗口，不能进入认输分支替守方直接掷骰、选防御。
+            requestRound(who);
             return;
         }
         // H3：主动逃跑/认输/关闭，幂等锁防同一人重复或后发者覆盖先发 pendingCancelRequester
@@ -3180,7 +3205,6 @@ public final class ArenaBattle {
         }
         if (pendingCancelRequester == null) {
             pendingCancelRequester = who;
-            pendingCancelFinished = false;
         }
         if (roundComplete) {
             return;

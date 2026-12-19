@@ -95,6 +95,11 @@ public final class ShopScreen extends Screen {
         super(Component.translatable("gui.dice_game.card_shop"));
     }
 
+    /** 转账页与货架共用同一截止时间和最后 5 秒提示。 */
+    ShopCountdown sessionCountdown() {
+        return countdown;
+    }
+
     // ==================================================================
     // 服务端交互
     // ==================================================================
@@ -118,6 +123,10 @@ public final class ShopScreen extends Screen {
     }
 
     private void apply(ShopOpenPayload payload) {
+        if (!payload.sessionId().equals(sessionId)) {
+            TransferScreen.clear();
+            countdown.reset();
+        }
         this.sessionId = payload.sessionId();
         List<Card> list = new ArrayList<>(payload.quotes().size());
         for (ShopOpenPayload.Quote quote : payload.quotes()) {
@@ -146,7 +155,6 @@ public final class ShopScreen extends Screen {
     protected void init() {
         handoff = false;
         if (!closed) {
-            countdown.reset();
             ShopIntro.begin(this);
             if (flipOriginNs == 0L) {
                 flipOriginNs = System.nanoTime();
@@ -317,7 +325,7 @@ public final class ShopScreen extends Screen {
 
         // 1) 像素棋盘格底板 + 居中贴顶粉红标题 + 右上角放大金币
         ScreenChromeRenderer.drawCheckerPanel(g, L.px, L.py, L.pw, L.ph);
-        ScreenChromeRenderer.drawShopHeader(g, font, L.px, L.py, L.pw, "卡牌商店", coins);
+        ScreenChromeRenderer.drawShopHeader(g, font, L.px, L.py, L.pw, getTitle().getString(), coins);
 
         // 2) 横向单排无框放大卡牌（无 6 张上限，可左键拖动与滚轮）
         int hoveredIdx = draggingShelf ? -1 : cardAt(L, mx, my);
@@ -367,23 +375,24 @@ public final class ShopScreen extends Screen {
         drawInfoBox(g, L, infoIdx);
 
         // 4) 底部按钮：离开（蓝） / 购买！（粉）对称居中，转账（黄）右对齐
-        ScreenChromeRenderer.drawButton(g, font, "离开",
+        ScreenChromeRenderer.drawButton(g, font, Component.translatable("gui.dice_game.shop_leave").getString(),
                 L.leaveX, L.btnY, L.btnW, L.btnH,
                 mx, my, true, ScreenChromeRenderer.BtnStyle.BLUE);
 
         int total = pickedTotalPrice();
+        String buyLabel = Component.translatable("gui.dice_game.shop_buy").getString();
         boolean canBuy = !picked.isEmpty() && Coins.isButtonLit(coins, total, ChipClientState.isQueen());
         if (picked.isEmpty()) {
-            ScreenChromeRenderer.drawButton(g, font, "购买！",
+            ScreenChromeRenderer.drawButton(g, font, buyLabel,
                     L.buyX, L.btnY, L.btnW, L.btnH,
                     mx, my, false, ScreenChromeRenderer.BtnStyle.PINK);
         } else {
-            ScreenChromeRenderer.drawPriceButton(g, font, "购买！", total,
+            ScreenChromeRenderer.drawPriceButton(g, font, buyLabel, total,
                     L.buyX, L.btnY, L.btnW, L.btnH,
                     mx, my, canBuy, ScreenChromeRenderer.BtnStyle.PINK);
         }
 
-        ScreenChromeRenderer.drawButton(g, font, "转账",
+        ScreenChromeRenderer.drawButton(g, font, Component.translatable("text.dice_game.transfer.tab_transfer").getString(),
                 L.xferX, L.btnY, L.btnW, L.btnH,
                 mx, my, true, ScreenChromeRenderer.BtnStyle.YELLOW);
 
@@ -561,10 +570,12 @@ public final class ShopScreen extends Screen {
         String name = def != null ? def.cn()
                 : ((CardDefs.NS + "blank_card").equals(c.id())
                         ? Component.translatable("item.dice_game.blank_card").getString() : c.id());
-        g.drawString(font, name, tx, ty, ScreenChromeRenderer.TEXT_GOLD, true);
 
         String tag = c.sold() ? com.besson.dice_game.data.Lang.t("text.dice_game.shopscreen.3")
                 : (def != null ? cardHint(def) : "");
+        tag = trimToWidth(tag, maxW - L.cardW - 6);
+        int nameW = tag.isEmpty() ? maxW : maxW - font.width(tag) - 6;
+        g.drawString(font, trimToWidth(name, nameW), tx, ty, ScreenChromeRenderer.TEXT_GOLD, true);
         if (!tag.isEmpty()) {
             int tagCol = c.sold() ? ScreenChromeRenderer.TEXT_BAD : ScreenChromeRenderer.TEXT_CYAN;
             g.drawString(font, tag, L.infoX + L.infoW - 7 - font.width(tag), ty, tagCol, false);
@@ -602,17 +613,19 @@ public final class ShopScreen extends Screen {
     }
 
     private static String cardHint(CardDef def) {
+        if (def.isEffect()) {
+            return Component.translatable("gui.dice_game.card_shop.effect").getString();
+        }
+        String value = def.min() + (def.max() > def.min() ? "~" + def.max() : "");
         if (def.isAttack()) {
-            return "攻击牌 · 伤害 " + def.min() + (def.max() > def.min() ? "~" + def.max() : "");
+            return Component.translatable("gui.dice_game.card_shop.attack", value).getString();
         }
         if (def.isDefense()) {
-            return "防御牌 · 减伤 " + def.min() + (def.max() > def.min() ? "~" + def.max() : "");
+            return Component.translatable("gui.dice_game.card_shop.defense", value).getString();
         }
-        if (def.isEffect()) {
-            return "效果牌";
-        }
-        String label = def.type() == CardKind.UNKNOWN ? "特殊" : def.type().name();
-        return label + "牌 · 数值 " + def.min() + (def.max() > def.min() ? "~" + def.max() : "");
+        String label = def.type() == CardKind.UNKNOWN
+                ? Component.translatable("gui.dice_game.card_shop.special").getString() : def.type().name();
+        return Component.translatable("gui.dice_game.card_shop.value", label, value).getString();
     }
 
     private static ItemStack stackOf(String id, int count) {

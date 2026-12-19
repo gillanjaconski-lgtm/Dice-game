@@ -2,6 +2,7 @@ package com.besson.dice_game.client.chip;
 
 import com.besson.dice_game.Config;
 import com.besson.dice_game.DiceGameMod;
+import com.besson.dice_game.chip.ChipCounters;
 import com.besson.dice_game.chip.ChipSystem;
 import com.besson.dice_game.chip.ChipSystemIcons;
 import com.besson.dice_game.seal.SealDef;
@@ -314,7 +315,7 @@ public final class LayerHud {
             };
             ItemStack chipIconStack = resolveChipSealStack(def);
             if (!chipIconStack.isEmpty()) {
-                drawItemIconEntry(g, mc, chipIconStack, value, index, baseX, baseY, color);
+                drawItemIconEntry(g, mc, chipIconStack, formatSealValue(value), index, baseX, baseY, color);
             } else {
                 drawIconEntry(g, mc, def.icon(), def.iconSize(), value, index, baseX, baseY, color);
             }
@@ -328,6 +329,11 @@ public final class LayerHud {
         int index = 0;
         index = drawEntry(g, mc, ChipSystem.HEAL, LayerClientState.heal, index, baseX, baseY);
         index = drawEntry(g, mc, ChipSystem.BOUNTY, LayerClientState.bounty, index, baseX, baseY);
+        // 压力板单列骰点进度，已兑换部分已计入上面的赏金总层数。
+        if (LayerClientState.plateProgress >= 0) {
+            drawItemIconEntry(g, mc, chipStack(ChipCounters.PLATE_ID),
+                    LayerClientState.plateProgress + "/" + ChipCounters.PLATE_STEP, index++, baseX, baseY, 0xFFFFFFFF);
+        }
         index = drawEntry(g, mc, ChipSystem.TECH, LayerClientState.charge, index, baseX, baseY);
         index = drawCounterEntry(g, mc, index, baseX, baseY);
         index = drawSeals(g, mc, index, baseX, baseY);
@@ -356,13 +362,16 @@ public final class LayerHud {
         return index + 1;
     }
 
-    /** 当前有多少个要显示的条目（层数为 0 的不占位）。 */
+    /** 压力板装备时即使进度为 0/8 也占一格，普通层数为 0 时不占位。 */
     private static int countGridEntries() {
         int n = 0;
         if (LayerClientState.heal > 0) {
             n++;
         }
         if (LayerClientState.bounty > 0) {
+            n++;
+        }
+        if (LayerClientState.plateProgress >= 0) {
             n++;
         }
         if (LayerClientState.charge > 0) {
@@ -497,14 +506,17 @@ public final class LayerHud {
         if (!path.startsWith(prefix) || !path.endsWith(".png")) {
             return ItemStack.EMPTY;
         }
-        String chipId = path.substring(prefix.length(), path.length() - 4);
+        return chipStack(path.substring(prefix.length(), path.length() - 4));
+    }
+
+    private static ItemStack chipStack(String chipId) {
         var holder = DiceGameMod.CHIPS.get(chipId);
         return holder == null ? ItemStack.EMPTY : new ItemStack(holder.get());
     }
 
     /** 以真实物品模型渲染 8×8 图标 + 右侧数字（与 {@link #drawIconEntry} 网格坐标严格对齐）。 */
     private static void drawItemIconEntry(GuiGraphics g, Minecraft mc, ItemStack stack,
-                                          int value, int index, int baseX, int baseY, int textColor) {
+                                          String text, int index, int baseX, int baseY, int textColor) {
         int col = index / 2;
         int row = index % 2;
         int x = baseX + col * COL_STEP;
@@ -516,7 +528,6 @@ public final class LayerHud {
         g.renderItem(stack, 0, 0);
         g.pose().popPose();
 
-        String text = formatSealValue(value);
         g.pose().pushPose();
         g.pose().translate(x + ICON + 1, y + 1, 0f);
         g.pose().scale(0.75f, 0.75f, 1f);

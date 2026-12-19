@@ -81,8 +81,9 @@ public final class ArenaStats {
      */
     public static Vitals capture(LivingEntity entity) {
         int flatMax = attr(entity, Attributes.MAX_HEALTH, entity.getMaxHealth());
-        int absorb = (int) Math.ceil(entity.getAbsorptionAmount());
-        int rawHp = Math.max(1, (int) Math.ceil(entity.getHealth()) + Math.max(0, absorb));
+        float absorb = Math.max(0.0F, entity.getAbsorptionAmount());
+        // 与 refreshHp 一致，先合并再取整，否则小数生命和小数黄心会虚增 1 点。
+        int rawHp = Math.max(1, (int) Math.ceil(entity.getHealth() + absorb));
         int maxHp = Math.max(flatMax, rawHp);
         int hp = Math.min(maxHp, rawHp);
         int atk = attr(entity, Attributes.ATTACK_DAMAGE, 1.0);

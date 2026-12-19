@@ -21,6 +21,7 @@ import com.besson.dice_game.net.ChipShopPayload;
 import com.besson.dice_game.net.ChipShopPurchasePayload;
 import com.besson.dice_game.net.ChipShopRerollPayload;
 import com.besson.dice_game.net.ChipShopShieldPayload;
+import com.besson.dice_game.net.ClientNet;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -37,7 +38,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * 筹码商店（统一像素风格定稿版）。
@@ -60,6 +60,9 @@ public final class ChipShopScreen extends Screen {
 
     private static ChipShopPayload state;
     private static int selected = -1;
+    private static boolean pending;
+    private static List<String> offerIds = List.of();
+    private static List<ChipSystem> shieldSystems = List.of();
     private static final ShopCountdown COUNTDOWN = new ShopCountdown();
 
     /** 筹码刷出 3D 270° 旋转缩放动画参数（单位：秒） */
@@ -78,12 +81,20 @@ public final class ChipShopScreen extends Screen {
     }
 
     public static void openFromServer(ChipShopPayload p) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!p.opening() && (state == null || state.sessionId() != p.sessionId()
+                || p.revision() < state.revision() || !(mc.screen instanceof ChipShopScreen))) return;
+        boolean shelfChanged = p.opening() || p.revision() > state.revision();
         boolean wasBought = state != null && state.bought();
         String prevOffers = state == null || state.offers() == null ? "" : state.offers();
         int prevRerolls = state == null ? -1 : state.rerolls();
         int prevFree = state == null ? -1 : state.freeLeft();
-        boolean fresh = state == null || p.bought() != state.bought();
         state = p;
+        pending = false;
+        offerIds = parseOffers();
+        shieldSystems = parseShields();
+        if (shelfChanged) selected = -1;
+        COUNTDOWN.syncDeadline(p.expiresAt());
 
         String nextOffers = p.offers() == null ? "" : p.offers();
         if (p.bought() && !nextOffers.isEmpty()) {
@@ -98,21 +109,14 @@ public final class ChipShopScreen extends Screen {
             revealSoundPlayedMask = 0;
         }
 
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.screen instanceof ChipShopScreen s) {
-            if (fresh) {
-                selected = -1;
-            }
-            s.refresh();
-            return;
-        }
-        selected = -1;
-        COUNTDOWN.reset();
+        if (mc.screen instanceof ChipShopScreen) return;
         com.besson.dice_game.client.UiTakeover.open(new ChipShopScreen());
     }
 
-    public static void closeFromServer() {
+    public static void closeFromServer(long sessionId) {
+        if (state == null || state.sessionId() != sessionId) return;
         state = null;
+        pending = false;
         selected = -1;
         revealStartNs = 0L;
         revealSoundPlayedMask = 0;
@@ -122,19 +126,7 @@ public final class ChipShopScreen extends Screen {
         }
     }
 
-    private void refresh() {
-        List<String> ids = offers();
-        COUNTDOWN.touch();
-        if (state != null && state.bought()) {
-            if (selected < 0 || selected >= ids.size()) {
-                selected = ids.isEmpty() ? -1 : 0;
-            }
-        } else {
-            selected = -1;
-        }
-    }
-
-    private static List<String> offers() {
+    private static List<String> parseOffers() {
         List<String> out = new ArrayList<>();
         if (state == null || state.offers() == null || state.offers().isEmpty()) {
             return out;
@@ -147,7 +139,7 @@ public final class ChipShopScreen extends Screen {
         return out;
     }
 
-    private static List<ChipSystem> shields() {
+    private static List<ChipSystem> parseShields() {
         List<ChipSystem> out = new ArrayList<>();
         if (state == null || state.shields() == null || state.shields().isEmpty()) {
             return out;
@@ -278,7 +270,7 @@ public final class ChipShopScreen extends Screen {
         ScreenChromeRenderer.drawShopHeader(g, font, L.px, L.py, L.pw,
                 Component.translatable("gui.dice_game.chip_shop").getString(), state.coins());
 
-        List<String> ids = offers();
+        List<String> ids = offerIds;
         boolean bought = state.bought();
 
         // 2) 左上：3 个严格 1:1 正方形筹码槽底框 + 第 4 个严格 1:1 正方形刷新槽
@@ -333,7 +325,7 @@ public final class ChipShopScreen extends Screen {
         int rsz = L.slotSize;
         if (bought) {
             boolean hasRerollChance = state.rerolls() < Economy.maxRerolls || state.freeLeft() > 0;
-            boolean canReroll = hasRerollChance
+            boolean canReroll = !pending && hasRerollChance
                     && (state.freeLeft() > 0
                             || Coins.isButtonLit(state.coins(), state.rerollCost(), ChipClientState.isQueen()));
             boolean hoverR = canReroll && ScreenChromeRenderer.hit(mouseX, mouseY, rx, ry, rsz, rsz);
@@ -344,7 +336,7 @@ public final class ChipShopScreen extends Screen {
             ScreenChromeRenderer.drawBox(g, rx, ry, rsz, rsz, bg, ScreenChromeRenderer.INK, 2);
             String topTxt = Component.translatable("gui.dice_game.shop_reroll").getString();
             String subTxt = state.freeLeft() > 0
-                    ? ("免费 ×" + state.freeLeft())
+                    ? Component.translatable("gui.dice_game.shelf.free", state.freeLeft()).getString()
                     : ("-" + state.rerollCost());
             boolean shadow = (fg != ScreenChromeRenderer.LIME_TEXT);
             g.drawString(font, topTxt, rx + (rsz - font.width(topTxt)) / 2, ry + rsz / 2 - 9, fg, shadow);
@@ -353,23 +345,28 @@ public final class ChipShopScreen extends Screen {
             g.drawString(font, subTxt, rx + (rsz - font.width(subTxt)) / 2, ry + rsz / 2 + 2, subCol, shadow);
         } else {
             ScreenChromeRenderer.drawBox(g, rx, ry, rsz, rsz, 0x780C0E12, 0xFF424654, 2);
-            String t1 = "付款后";
-            String t2 = "解锁刷新";
+            String t1 = Component.translatable("gui.dice_game.shelf.pay_first").getString();
+            String t2 = Component.translatable("gui.dice_game.shelf.unlock").getString();
             g.drawString(font, t1, rx + (rsz - font.width(t1)) / 2, ry + rsz / 2 - 9, 0xFF646B80, false);
             g.drawString(font, t2, rx + (rsz - font.width(t2)) / 2, ry + rsz / 2 + 2, 0xFF646B80, false);
         }
 
         // 3) 中置名称栏 + 分段像素胶囊点数条（夹在筹码槽与说明框之间）
-        ChipDef sel = bought ? selectedDef(ids) : null;
+        ChipDef sel = bought && !pending ? selectedDef(ids) : null;
         ScreenChromeRenderer.drawBox(g, L.leftX, L.midY, L.leftW, L.midH, 0xD80C0E14, ScreenChromeRenderer.INK, 2);
         if (sel != null) {
             String chipName = ChipText.resolve(sel.label());
-            g.drawString(font, chipName, L.leftX + 7, L.midY + (L.midH - 8) / 2, ScreenChromeRenderer.TEXT_GOLD, true);
+            String systemName = ChipText.systemName(sel.system());
+            int meterW = font.width(systemName) + 6 + Math.max(1, sel.cost()) * 16 - 2;
+            float scale = Math.min(1f, Math.max(1, L.leftW - meterW - 20) / (float) Math.max(1, font.width(chipName)));
+            ScreenChromeRenderer.drawScaledString(g, font, chipName, L.leftX + 7,
+                    L.midY + L.midH / 2f - 4 * scale, scale, ScreenChromeRenderer.TEXT_GOLD, true);
             ScreenChromeRenderer.drawCostMeter(g, font,
                     L.leftX + L.leftW - 7, L.midY + L.midH / 2,
-                    sel.system().label(), sel.system().color(), sel.cost(), true);
+                    systemName, sel.system().color(), sel.cost(), true);
         } else {
-            String waiting = bought ? "点击上方筹码查看详情" : "付款后翻开 3 枚可选筹码";
+            String waiting = Component.translatable(pending ? "gui.dice_game.shelf.pending"
+                    : bought ? "gui.dice_game.shelf.pick" : "gui.dice_game.shelf.reveal").getString();
             g.drawString(font, waiting, L.leftX + 7, L.midY + (L.midH - 8) / 2, ScreenChromeRenderer.TEXT_MUTED, false);
         }
 
@@ -394,18 +391,18 @@ public final class ChipShopScreen extends Screen {
             ScreenChromeRenderer.drawButton(g, font,
                     Component.translatable("gui.dice_game.shop_leave").getString(),
                     L.leaveX, L.btnY, L.btnW, L.btnH,
-                    mouseX, mouseY, true, ScreenChromeRenderer.BtnStyle.BLUE);
+                    mouseX, mouseY, !pending, ScreenChromeRenderer.BtnStyle.BLUE);
             ScreenChromeRenderer.drawPriceButton(g, font,
                     Component.translatable("gui.dice_game.shop_buy").getString(), state.price(),
                     L.buyX, L.btnY, L.btnW, L.btnH,
                     mouseX, mouseY,
-                    Coins.isButtonLit(state.coins(), state.price(), ChipClientState.isQueen()),
+                    !pending && Coins.isButtonLit(state.coins(), state.price(), ChipClientState.isQueen()),
                     ScreenChromeRenderer.BtnStyle.PINK);
         } else {
             ScreenChromeRenderer.drawButton(g, font,
                     Component.translatable("gui.dice_game.shop_choose").getString(),
                     L.chooseX, L.btnY, L.btnW, L.btnH,
-                    mouseX, mouseY, selected >= 0, ScreenChromeRenderer.BtnStyle.PINK);
+                    mouseX, mouseY, !pending && selected >= 0, ScreenChromeRenderer.BtnStyle.PINK);
         }
 
         if (pushed) {
@@ -420,15 +417,15 @@ public final class ChipShopScreen extends Screen {
     private void renderShieldPanel(GuiGraphics g, Layout L, int mouseX, int mouseY) {
         ScreenChromeRenderer.drawInsetBox(g, L.shieldX, L.shieldY, L.shieldW, L.shieldH, 0xE60C0E14);
 
-        List<ChipSystem> blocked = shields();
+        List<ChipSystem> blocked = shieldSystems;
         int hdrY = L.shieldY + 5;
-        g.drawString(font, "屏蔽体系", L.shieldX + 7, hdrY, ScreenChromeRenderer.TEXT_GOLD, false);
+        g.drawString(font, Component.translatable("gui.dice_game.shelf.block"), L.shieldX + 7, hdrY, ScreenChromeRenderer.TEXT_GOLD, false);
         String badge = blocked.isEmpty() ? "+0" : ("×" + blocked.size());
         g.drawString(font, badge, L.shieldX + L.shieldW - 7 - font.width(badge), hdrY,
                 blocked.isEmpty() ? ScreenChromeRenderer.TEXT_MUTED : ScreenChromeRenderer.PINK_HI, false);
         g.fill(L.shieldX + 5, L.shieldY + 16, L.shieldX + L.shieldW - 5, L.shieldY + 17, 0xFF2B2F3C);
 
-        boolean canToggle = state != null && !state.bought();
+        boolean canToggle = !pending && state != null && !state.bought();
         for (int i = 0; i < SYSTEMS.length; i++) {
             ChipSystem sys = SYSTEMS[i];
             int[] box = shieldBoxRect(L, i);
@@ -458,11 +455,10 @@ public final class ChipShopScreen extends Screen {
             }
 
             // 体系名字置于图标方框正下方
-            String label = sys.label();
-            int lx = bx + (bsz - font.width(label)) / 2;
-            int ly = by + bsz + 2;
+            String label = ChipText.systemName(sys);
+            float scale = Math.min(1f, ((L.shieldW - 12) / 2f - 3) / Math.max(1, font.width(label)));
             int lcol = on ? 0xFF6C7282 : (hover ? ScreenChromeRenderer.LIME : ScreenChromeRenderer.TEXT_SOFT);
-            g.drawString(font, label, lx, ly, lcol, false);
+            ScreenChromeRenderer.drawScaledCentered(g, font, label, bx + bsz / 2f, by + bsz + 6, scale, lcol, false);
         }
     }
 
@@ -586,8 +582,9 @@ public final class ChipShopScreen extends Screen {
         if (state == null || button != 0) {
             return super.mouseClicked(mx, my, button);
         }
+        if (pending || ShopIntro.active(this)) return true;
         Layout L = computeLayout();
-        List<String> ids = offers();
+        List<String> ids = offerIds;
 
         if (state.bought()) {
             // 3 个正方形筹码槽
@@ -611,13 +608,16 @@ public final class ChipShopScreen extends Screen {
                     return true;
                 }
                 UiSound.click();
-                PacketDistributor.sendToServer(new ChipShopRerollPayload());
+                pending = true;
+                selected = -1;
+                ClientNet.send(new ChipShopRerollPayload(state.sessionId(), state.revision(), state.rerollCost()));
                 return true;
             }
             // 选择！
-            if (selected >= 0 && ScreenChromeRenderer.hit(mx, my, L.chooseX, L.btnY, L.btnW, L.btnH)) {
+            if (selected >= 0 && selected < ids.size() && ScreenChromeRenderer.hit(mx, my, L.chooseX, L.btnY, L.btnW, L.btnH)) {
                 UiSound.confirm();
-                PacketDistributor.sendToServer(new ChipShopBuyPayload(selected));
+                pending = true;
+                ClientNet.send(new ChipShopBuyPayload(state.sessionId(), state.revision(), selected, ids.get(selected)));
                 return true;
             }
         } else {
@@ -626,7 +626,8 @@ public final class ChipShopScreen extends Screen {
                 int[] box = shieldBoxRect(L, i);
                 if (ScreenChromeRenderer.hit(mx, my, box[0], box[1], box[2], box[2] + 10)) {
                     UiSound.click();
-                    PacketDistributor.sendToServer(new ChipShopShieldPayload(SYSTEMS[i].ordinal()));
+                    pending = true;
+                    ClientNet.send(new ChipShopShieldPayload(state.sessionId(), state.revision(), SYSTEMS[i].ordinal()));
                     return true;
                 }
             }
@@ -636,7 +637,8 @@ public final class ChipShopScreen extends Screen {
                     return true;
                 }
                 UiSound.click();
-                PacketDistributor.sendToServer(new ChipShopPurchasePayload());
+                pending = true;
+                ClientNet.send(new ChipShopPurchasePayload(state.sessionId(), state.revision(), state.price()));
                 return true;
             }
             if (ScreenChromeRenderer.hit(mx, my, L.leaveX, L.btnY, L.btnW, L.btnH)) {
@@ -651,7 +653,7 @@ public final class ChipShopScreen extends Screen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-            if (state == null || !state.bought()) {
+            if (state == null || (!pending && !state.bought())) {
                 UiSound.cancel();
                 onClose();
             }
@@ -662,21 +664,19 @@ public final class ChipShopScreen extends Screen {
 
     @Override
     public void onClose() {
-        PacketDistributor.sendToServer(new ChipShopClosePayload());
-        state = null;
-        selected = -1;
-        revealStartNs = 0L;
-        revealSoundPlayedMask = 0;
         super.onClose();
     }
 
     @Override
     public void removed() {
         if (state != null) {
-            PacketDistributor.sendToServer(new ChipShopClosePayload());
+            ClientNet.send(new ChipShopClosePayload(state.sessionId()));
             state = null;
             selected = -1;
         }
+        pending = false;
+        offerIds = List.of();
+        shieldSystems = List.of();
         revealStartNs = 0L;
         revealSoundPlayedMask = 0;
         super.removed();

@@ -12,6 +12,7 @@ import com.besson.dice_game.chip.ChipCounters;
 import com.besson.dice_game.chip.ChipHooks;
 import com.besson.dice_game.chip.ChipLoadout;
 import com.besson.dice_game.chip.ChipSeals;
+import com.besson.dice_game.chip.layer.ChipLayerSync;
 import com.besson.dice_game.chip.layer.LayerKind;
 import com.besson.dice_game.chip.layer.LayerStore;
 import com.besson.dice_game.combat.ArenaDamage;
@@ -484,10 +485,15 @@ public final class ChipAbilities {
         });
 
         // 测重压力板（原赏金跑步机）：每累计 8 地块骰点 +1 赏金；地块骰点为 8 时 +8 金币（受赏金加成）
-        register("bounty_treadmill", ChipPhase.S1_DICE, ctx -> {
-            int gain = ChipCounters.addAndFold(ctx.player, "dice_bounty", ctx.dice, 8);
-            if (gain > 0) {
-                LayerStore.add(ctx.player, LayerKind.BOUNTY, gain);
+        register(ChipCounters.PLATE_ID, ChipPhase.S1_DICE, ctx -> {
+            if (ctx.dice <= 0) {
+                return;
+            }
+            int gain = ChipCounters.addPlateDice(ctx.player, ctx.dice);
+            boolean granted = LayerStore.addPlateBounty(ctx.player, gain);
+            // 兑得赏金时 LayerStore 已推送完整快照。未满一层或被木克土限制时也要刷新余数。
+            if (!granted && ctx.dice % ChipCounters.PLATE_STEP != 0) {
+                ChipLayerSync.push(ctx.player);
             }
             if (ctx.dice == 8) {
                 Coins.add(ctx.player, com.besson.dice_game.data.BountyFormula.apply(ctx.player, 8));

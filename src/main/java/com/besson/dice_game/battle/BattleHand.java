@@ -95,7 +95,7 @@ public final class BattleHand {
         S.defPlayedMax = 0;
         S.defPlayed.clear();
         S.fullPower = false;
-        S.noCounter = false;
+        S.counterAvailable = false;
         S.cardsLocked = false;
         S.dodged = false;
         S.dodgeFailed = false;
@@ -177,10 +177,6 @@ public final class BattleHand {
         // 会恒为 false，导致内置三张牌的特效静默失效。
         if (c.def.isBuiltin("blast")) {
             S.fullPower = true;
-        }
-        // 暗影突袭：本场无法被反击
-        if (c.def.isBuiltin("shadow_kill")) {
-            S.noCounter = true;
         }
         // 蓄力：立刻获得一张全力攻击
         if (c.def.isBuiltin("charge")) {

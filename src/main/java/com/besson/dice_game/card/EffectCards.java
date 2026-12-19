@@ -42,6 +42,7 @@ import com.besson.dice_game.combat.TargetSessions;
 import com.besson.dice_game.data.Coins;
 import com.besson.dice_game.data.RoleEquip;
 import com.besson.dice_game.data.RoleSeals;
+import com.besson.dice_game.dice.SharedItemCooldowns;
 import com.besson.dice_game.tile.TileEffect;
 
 /**
@@ -70,8 +71,6 @@ public final class EffectCards {
     public static final int SHARED_COOLDOWN_TICKS = 1200; // 正式值 60 * 20；测试期曾用 20
     /** 卡牌词条「使用次数无限」施加的独立冷却时长（180 秒 = 3600 tick）。 */
     public static final int INFINITE_USE_COOLDOWN_TICKS = 3600;
-    /** 玩家 persistentData 前缀：记录带「使用次数无限」词条卡牌的独立冷却到期 gameTime。 */
-    private static final String KEY_INF_CARD_CD_PREFIX = "dice_game_inf_card_cd_";
 
     /** 未显式指定范围的有限玩家牌使用 64 格基础半径。 */
     private static final double PLAYER_RANGE = 64.0;
@@ -249,7 +248,7 @@ public final class EffectCards {
             return false;
         }
         // 冷却中（含无限使用 180s 独立冷却）：静默返回
-        if (isCardOnCooldown(player, stack, stack.getItem(), def.id())) {
+        if (SharedItemCooldowns.isCardCooling(player, card)) {
             return false;
         }
         Defer defer = new Defer();
@@ -302,10 +301,7 @@ public final class EffectCards {
         }
         boolean infiniteUse = hasCardAffix(cardAffix, "card_infinite_use");
         boolean nextNoConsume = !infiniteUse && hasCardAffix(cardAffix, "card_next_no_consume");
-        startCooldown(player, cardAffix);
-        if (infiniteUse && !usedCardId.isEmpty()) {
-            startInfiniteUseCooldown(player, usedCardId, fxStack.getItem());
-        }
+        startCooldown(player, cardAffix, infiniteUse ? usedCardId : "");
         if (!alreadyConsumed && !player.getAbilities().instabuild) {
             if (infiniteUse) {
                 // 使用次数无限：不扣减卡牌数量
@@ -478,23 +474,14 @@ public final class EffectCards {
     }
 
     /** 给所有效果牌挂上共用冷却（叠加本次使用卡牌的 {@code card_cd_pct} 冷却缩减，不缩短其它卡正在走的无限使用 180s 独立冷却）。 */
-    private static void startCooldown(ServerPlayer player, AffixComponent cardAffix) {
+    private static void startCooldown(ServerPlayer player, AffixComponent cardAffix, String infiniteCardId) {
         int ticks = sharedCooldownTicks(player);
         double cardCdPct = Math.max(0.0D, Math.min(0.95D, sumCardAffixDouble(cardAffix, "card_cd_pct")));
         if (cardCdPct > 0.0D) {
             int minTicks = Math.min(ticks, 20);
             ticks = Math.max(minTicks, (int) Math.round(ticks * (1.0D - cardCdPct)));
         }
-        for (Item item : cardItems()) {
-            int applyTicks = ticks;
-            if (item instanceof CardItem ci) {
-                int infRemain = infiniteUseRemainTicks(player, ci.def().id());
-                if (infRemain > applyTicks) {
-                    applyTicks = infRemain;
-                }
-            }
-            player.getCooldowns().addCooldown(item, applyTicks);
-        }
+        SharedItemCooldowns.startCards(player, ticks, infiniteCardId);
     }
 
     /**
@@ -616,16 +603,7 @@ public final class EffectCards {
         if (player == null) {
             return;
         }
-        for (Item item : cardItems()) {
-            player.getCooldowns().removeCooldown(item);
-            // 保留「使用次数无限」卡牌自身的 180s 独立冷却，不被共用冷却重置清空
-            if (item instanceof CardItem ci) {
-                int infRemain = infiniteUseRemainTicks(player, ci.def().id());
-                if (infRemain > 0) {
-                    player.getCooldowns().addCooldown(item, infRemain);
-                }
-            }
-        }
+        SharedItemCooldowns.clearCards(player);
         UseContext ctx = CURRENT_USE.get();
         if (ctx != null && ctx.awaitingCommitCooldown && ctx.playerId != null
                 && ctx.playerId.equals(player.getUUID())) {
@@ -718,48 +696,6 @@ public final class EffectCards {
         }
     }
 
-    private static int infiniteUseRemainTicks(ServerPlayer player, String cardId) {
-        if (player == null || cardId == null || cardId.isEmpty()) {
-            return 0;
-        }
-        long expire = player.getPersistentData().getLong(KEY_INF_CARD_CD_PREFIX + cardId);
-        if (expire <= 0L) {
-            return 0;
-        }
-        long remain = expire - player.serverLevel().getGameTime();
-        if (remain <= 0L) {
-            player.getPersistentData().remove(KEY_INF_CARD_CD_PREFIX + cardId);
-            return 0;
-        }
-        return (int) Math.min(Integer.MAX_VALUE, remain);
-    }
-
-    private static void startInfiniteUseCooldown(ServerPlayer player, String cardId, Item cardItem) {
-        if (player == null || cardId == null || cardId.isEmpty() || cardItem == null) {
-            return;
-        }
-        long expire = player.serverLevel().getGameTime() + INFINITE_USE_COOLDOWN_TICKS;
-        player.getPersistentData().putLong(KEY_INF_CARD_CD_PREFIX + cardId, expire);
-        player.getCooldowns().addCooldown(cardItem, INFINITE_USE_COOLDOWN_TICKS);
-    }
-
-    private static boolean isCardOnCooldown(ServerPlayer player, ItemStack stack, Item cardItem, String cardId) {
-        if (player == null || cardItem == null) {
-            return false;
-        }
-        if (player.getCooldowns().isOnCooldown(cardItem)) {
-            return true;
-        }
-        if (stack != null && !stack.isEmpty() && hasCardAffix(stack, "card_infinite_use")) {
-            int remain = infiniteUseRemainTicks(player, cardId);
-            if (remain > 0) {
-                player.getCooldowns().addCooldown(cardItem, remain);
-                return true;
-            }
-        }
-        return false;
-    }
-
     /** 是否存在非「无限使用独立冷却」的共用效果牌冷却（避免潮涌引擎重置印记被无限使用卡误烧）。 */
     private static boolean hasSharedCardCooldown(ServerPlayer player) {
         if (player == null) {
@@ -769,8 +705,7 @@ public final class EffectCards {
             if (!player.getCooldowns().isOnCooldown(item)) {
                 continue;
             }
-            String id = item instanceof CardItem ci ? ci.def().id() : "";
-            if (!id.isEmpty() && infiniteUseRemainTicks(player, id) > 0) {
+            if (SharedItemCooldowns.infiniteTicks(player, item) > 0) {
                 continue;
             }
             return true;
@@ -1068,7 +1003,7 @@ public final class EffectCards {
                     return;
                 }
                 // 延迟回调重验冷却，防止「开两张选择器 / 期间用另一张牌」绕过共用冷却或无限使用冷却
-                if (isCardOnCooldown(sp, locateCard(sp, stack, cardId), cardItem, cardId)) {
+                if (SharedItemCooldowns.isCardCooling(sp, cardItem)) {
                     return;
                 }
                 // 延迟回调必须先在玩家当前背包/手持里真实找到并扣除 1 张牌，再结算效果
@@ -1127,7 +1062,7 @@ public final class EffectCards {
                 if (!sp.isAlive() || sp.isRemoved() || !TargetScopes.matchesNow(sp, target, rule)) {
                     return;
                 }
-                if (isCardOnCooldown(sp, locateCard(sp, stack, cardId), cardItem, cardId)) {
+                if (SharedItemCooldowns.isCardCooling(sp, cardItem)) {
                     return;
                 }
                 ItemStack consumed = consumeCard(sp, stack, cardId);
@@ -1163,7 +1098,7 @@ public final class EffectCards {
             if (!sp.isAlive() || sp.isRemoved()) {
                 return;
             }
-            if (isCardOnCooldown(sp, locateCard(sp, stack, cardId), cardItem, cardId)) {
+            if (SharedItemCooldowns.isCardCooling(sp, cardItem)) {
                 return;
             }
             ItemStack consumed = consumeCard(sp, stack, cardId);
@@ -1395,7 +1330,7 @@ public final class EffectCards {
                 return;
             }
             // 第一段确认时先验冷却与持有状态，牌已丢弃时不再弹第二段界面
-            if (isCardOnCooldown(sp, locateCard(sp, stack, cardId), cardItem, cardId)) {
+            if (SharedItemCooldowns.isCardCooling(sp, cardItem)) {
                 return;
             }
             if (locateCard(sp, stack, cardId) == null) {
@@ -1419,7 +1354,7 @@ public final class EffectCards {
                         if (!tp.isAlive() || tp.isRemoved() || tp.hasDisconnected()) {
                             return;
                         }
-                        if (isCardOnCooldown(picker, locateCard(picker, stack, cardId), cardItem, cardId)) {
+                        if (SharedItemCooldowns.isCardCooling(picker, cardItem)) {
                             return;
                         }
                         ItemStack consumed = consumeCard(picker, stack, cardId);
@@ -1538,7 +1473,7 @@ public final class EffectCards {
             if (index < 0 || index >= effects.size() || !sp.isAlive() || sp.isRemoved()) {
                 return;
             }
-            if (isCardOnCooldown(sp, locateCard(sp, stack, cardId), cardItem, cardId)) {
+            if (SharedItemCooldowns.isCardCooling(sp, cardItem)) {
                 return;
             }
             ItemStack consumed = consumeCard(sp, stack, cardId);

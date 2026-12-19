@@ -29,7 +29,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  *
  * <pre>
  * 史莱姆：
- * 主动：选择任意玩家，使其恢复3生命。若生命已满，则改为获得3疗愈层数。
+ * 主动：选择任意玩家，使其恢复6生命。若生命已满，则改为获得6疗愈层数。
  * 被动：自身受到伤害时获得一层疗愈。
  * 潜能突破：被动改为自身受到伤害时使平面9米内其他玩家获得一层疗愈。
  * </pre>
@@ -38,7 +38,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * <table border="1">
  *   <caption>技能层与实现</caption>
  *   <tr><th>层</th><th>效果</th><th>实现落点</th></tr>
- *   <tr><td>主动</td><td>选任意玩家 → 恢复 3 生命；满血 → 给 3 疗愈层数</td>
+ *   <tr><td>主动</td><td>选任意玩家 → 恢复 6 生命；满血 → 给 6 疗愈层数</td>
  *       <td>{@link #onActive} → {@link TargetSessions#request} → {@link #apply}</td></tr>
  *   <tr><td>被动</td><td>自身受伤 → 得 1 层疗愈（决斗中战后补发）+ 星斗场受伤主动冷却 -30s</td>
  *       <td>{@link SlimePassiveEvents#onDamaged}（{@code LivingDamageEvent.Post}，LOWEST）</td></tr>
@@ -57,12 +57,12 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * <p><b>距离</b>：未突破主动保持同维 64 米；突破主动使用显式无限玩家规则，允许跨维度。
  * 潜能的 9 米被动范围独立保持。</p>
  *
- * <h2>主动：「恢复 3 生命」与「满血改给 3 疗愈」</h2>
+ * <h2>主动：「恢复 6 生命」与「满血改给 6 疗愈」</h2>
  *
  * <ul>
  *   <li><b>满血判定</b>：用 {@link NunSkillAdapter#isFullHp}（决斗中读 {@code ArenaStats} 虚拟快照，
  *       非决斗读实体血量，带浮点容差），与修女同一口径，避免判定漂移。</li>
- *   <li><b>满血</b>：{@code LayerStore.add(target, HEAL, 3)}。</li>
+ *   <li><b>满血</b>：{@code LayerStore.add(target, HEAL, 6)}。</li>
  *   <li><b>不满血</b>：{@link PandaSkillAdapter#healSafe}（优先 {@code heal()} 走正常事件链，
  *       决斗中 {@code heal} 被 {@code DuelHealGate}/{@code ArenaFreeze} 拦截时用 {@code setHealth} 兜底）。</li>
  * </ul>
@@ -85,9 +85,9 @@ public final class SlimeSkillAdapter implements RoleSkill {
     /** 史莱姆在 {@code RoleCards.NAMES} 里的编号（<b>1 起算</b>）。 */
     public static final int ROLE_SLIME = 10;
 
-    /** 主动回复的生命量 / 满血时改给的疗愈层数（文案「3 生命」「3 疗愈层数」）。 */
-    public static final float HEAL_AMOUNT = 3.0F;
-    public static final int HEAL_LAYERS_ON_FULL = 3;
+    /** 主动回复的生命量 / 满血时改给的疗愈层数（文案「6 生命」「6 疗愈层数」）。 */
+    public static final float HEAL_AMOUNT = 6.0F;
+    public static final int HEAL_LAYERS_ON_FULL = 6;
 
     /** 潜能：主动命中目标后，使目标 4 米内所有敌对生物获得缓慢 II（30s = 600 tick, amplifier = 1）。 */
     public static final double POTENTIAL_SLOW_RADIUS = 4.0D;
@@ -128,7 +128,7 @@ public final class SlimeSkillAdapter implements RoleSkill {
     }
 
     /**
-     * 选完目标的结算（异步回调）。满血 → 给 3 疗愈；不满血 → 恢复 3 生命；最后写冷却。
+     * 选完目标的结算（异步回调）。满血 → 给 6 疗愈；不满血 → 恢复 6 生命；最后写冷却。
      *
      * <p>冷却只在<b>真正结算之后</b>才写（§162）：选目标被取消 / 超时 → 回调不触发 → 不写冷却。</p>
      */
@@ -141,7 +141,7 @@ public final class SlimeSkillAdapter implements RoleSkill {
             return;
         }
 
-        // ① 满血 → 3 疗愈层数；不满血 → 恢复 3 生命（决斗中 heal 被拦用 setHealth 兜底）。
+        // ① 满血 → 6 疗愈层数；不满血 → 恢复 6 生命（决斗中 heal 被拦用 setHealth 兜底）。
         boolean full = NunSkillAdapter.isFullHp(target);
         if (full) {
             LayerStore.add(target, LayerKind.HEAL, HEAL_LAYERS_ON_FULL);

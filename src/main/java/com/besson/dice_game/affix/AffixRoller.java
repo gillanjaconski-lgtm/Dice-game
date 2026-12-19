@@ -3,6 +3,7 @@ package com.besson.dice_game.affix;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import javax.annotation.Nullable;
@@ -13,6 +14,7 @@ import com.besson.dice_game.chip.ChipItem;
 import com.besson.dice_game.chip.ChipSystem;
 import com.besson.dice_game.data.Coins;
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Inventory;
@@ -25,7 +27,7 @@ import net.minecraft.world.item.ItemStack;
 public final class AffixRoller {
 
     /** 统一操作结果回包数据（与网络包字段一一对应）。 */
-    public record OpResult(boolean ok, String message, int newCoins, boolean highlightSuccess) {
+    public record OpResult(boolean ok, Component message, int newCoins, boolean highlightSuccess) {
     }
 
     private static final int COST_ATTACH = 10;
@@ -117,24 +119,24 @@ public final class AffixRoller {
     public static OpResult attach(ServerPlayer sp, int invSlot, @Nullable String materialId, boolean ignoreMaterial) {
         ItemStack stack = getEligibleStack(sp, invSlot);
         if (stack == null) {
-            return fail(sp, "请先选择一枚筹码或一张效果牌");
+            return fail(sp, Component.translatable("gui.dice_game.workshop.forge.select"));
         }
         Target target = InherentAffixes.targetOf(stack);
         if (target == null) {
-            return fail(sp, "该物品不支持附加词条");
+            return fail(sp, resultMessage("attach.unsupported"));
         }
         AffixComponent comp = AffixComponent.of(stack);
         if (!comp.hasEmptySlot()) {
-            return fail(sp, "词条槽已满，请使用刷新重铸或开启新词条槽");
+            return fail(sp, resultMessage("attach.full"));
         }
         AffixMaterial mat = null;
         if (!ignoreMaterial && materialId != null && !materialId.isBlank()) {
             mat = AffixMaterial.byId(materialId);
             if (mat == null) {
-                return fail(sp, "未知的倾向材料");
+                return fail(sp, resultMessage("unknown_material"));
             }
             if (countItem(sp, mat.item()) < 1) {
-                return fail(sp, "背包中缺少材料：" + mat.cnName());
+                return fail(sp, Component.translatable("gui.dice_game.workshop.cost.missing", mat.displayName()));
             }
         }
         int cost = attachCost();
@@ -155,11 +157,11 @@ public final class AffixRoller {
         ChipSystem chipSystem = chipSystemOf(stack);
         AffixEntry rolled = rollSingle(target, chipSystem, mat, blockedMechanics, sp.getRandom());
         if (rolled == null) {
-            return fail(sp, "没有可用的词条候选池");
+            return fail(sp, resultMessage("attach.no_candidates"));
         }
 
         if (stack.getCount() != 1) {
-            return fail(sp, "异常堆叠物品无法附加词条，请先拆分为单个");
+            return fail(sp, resultMessage("split_stack"));
         }
         if (!Coins.pay(sp, cost)) {
             return fail(sp, insufficientCoinsMsg(sp, cost));
@@ -173,9 +175,7 @@ public final class AffixRoller {
         AffixComponent.set(stack, comp.withEntries(next));
         syncInventory(sp);
 
-        AffixDef def = AffixRegistry.byId(rolled.affixId());
-        String desc = def != null ? def.formatText(rolled.tier(), rolled.roll()) : rolled.affixId();
-        return ok(sp, "附加成功：[" + rolled.tier().label() + "] " + desc, true);
+        return ok(sp, resultMessage("attach.success", tierName(rolled.tier()), affixDescription(rolled)), true);
     }
 
     /**
@@ -192,15 +192,15 @@ public final class AffixRoller {
     public static OpResult reroll(ServerPlayer sp, int invSlot, @Nullable String materialId, boolean ignoreMaterial) {
         ItemStack stack = getEligibleStack(sp, invSlot);
         if (stack == null) {
-            return fail(sp, "请先选择一枚筹码或一张效果牌");
+            return fail(sp, Component.translatable("gui.dice_game.workshop.forge.select"));
         }
         Target target = InherentAffixes.targetOf(stack);
         if (target == null) {
-            return fail(sp, "该物品不支持重铸词条");
+            return fail(sp, resultMessage("reroll.unsupported"));
         }
         AffixComponent comp = AffixComponent.of(stack);
         if (comp.isEmpty()) {
-            return fail(sp, "当前还没有词条，请先附加词条");
+            return fail(sp, resultMessage("reroll.empty"));
         }
         int rerollableCount = 0;
         int nonWuxingTotal = 0;
@@ -214,19 +214,19 @@ public final class AffixRoller {
         }
         if (rerollableCount <= 0) {
             if (nonWuxingTotal <= 0) {
-                return fail(sp, "仅含永久保留的五行属性，无可重铸词条");
+                return fail(sp, Component.translatable("gui.dice_game.workshop.forge.only_permanent"));
             }
-            return fail(sp, "所有可重铸词条均已锁定，请至少解锁 1 条");
+            return fail(sp, Component.translatable("gui.dice_game.workshop.forge.all_locked"));
         }
 
         AffixMaterial mat = null;
         if (!ignoreMaterial && materialId != null && !materialId.isBlank()) {
             mat = AffixMaterial.byId(materialId);
             if (mat == null) {
-                return fail(sp, "未知的倾向材料");
+                return fail(sp, resultMessage("unknown_material"));
             }
             if (countItem(sp, mat.item()) < 1) {
-                return fail(sp, "背包中缺少材料：" + mat.cnName());
+                return fail(sp, Component.translatable("gui.dice_game.workshop.cost.missing", mat.displayName()));
             }
         }
         int cost = rerollCost(comp);
@@ -261,7 +261,7 @@ public final class AffixRoller {
             } else {
                 AffixEntry rolled = rollSingle(target, chipSystem, mat, blockedMechanics, sp.getRandom());
                 if (rolled == null) {
-                    return fail(sp, "重铸失败：候选词条不足");
+                    return fail(sp, resultMessage("reroll.no_candidates"));
                 }
                 AffixDef def = AffixRegistry.byId(rolled.affixId());
                 if (def != null && def.category() == Category.MECHANIC) {
@@ -278,7 +278,7 @@ public final class AffixRoller {
         }
 
         if (stack.getCount() != 1) {
-            return fail(sp, "异常堆叠物品无法重铸词条，请先拆分为单个");
+            return fail(sp, resultMessage("split_stack"));
         }
         if (!Coins.pay(sp, cost)) {
             return fail(sp, insufficientCoinsMsg(sp, cost));
@@ -289,7 +289,7 @@ public final class AffixRoller {
         AffixComponent.set(stack, comp.withEntries(next));
         syncInventory(sp);
 
-        String msg = hitGold ? "重铸完成！刷出了金色词条！" : "重铸完成，已刷新 " + rerollableCount + " 条词条";
+        Component msg = hitGold ? resultMessage("reroll.gold") : resultMessage("reroll.success", rerollableCount);
         return ok(sp, msg, true);
     }
 
@@ -300,11 +300,11 @@ public final class AffixRoller {
     public static OpResult toggleLock(ServerPlayer sp, int invSlot, int entryIndex) {
         ItemStack stack = getEligibleStack(sp, invSlot);
         if (stack == null) {
-            return fail(sp, "请先选择有效物品");
+            return fail(sp, Component.translatable("gui.dice_game.workshop.action.select"));
         }
         AffixComponent comp = AffixComponent.of(stack);
         if (entryIndex < 0 || entryIndex >= comp.entries().size()) {
-            return fail(sp, "词条索引无效");
+            return fail(sp, resultMessage("lock.invalid"));
         }
         AffixEntry target = comp.entries().get(entryIndex);
         if (WuxingRules.isWuxingAffix(target.affixId())) {
@@ -313,9 +313,9 @@ public final class AffixRoller {
                 next.set(entryIndex, target.withLocked(false));
                 AffixComponent.set(stack, comp.withEntries(next));
                 syncInventory(sp);
-                return ok(sp, "五行属性永久保留，已取消多余锁定标记", false);
+                return ok(sp, resultMessage("lock.cleared"), false);
             }
-            return fail(sp, "五行属性为永久属性，重铸自动保留，无需锁定");
+            return fail(sp, Component.translatable("gui.dice_game.workshop.forge.permanent_hint"));
         }
         boolean nextLock = !target.locked();
         if (nextLock) {
@@ -331,17 +331,17 @@ public final class AffixRoller {
             }
             int maxAllowedLocks = Math.min(2, Math.min(comp.maxSlots() - 1, nonWuxingCount - 1));
             if (maxAllowedLocks <= 0 || currentLocks >= maxAllowedLocks) {
-                return fail(sp, "锁定数量已达上限（最多锁 2 条且须保留至少 1 条未锁非五行词条）");
+                return fail(sp, resultMessage("lock.limit"));
             }
         }
         if (stack.getCount() != 1) {
-            return fail(sp, "异常堆叠物品无法切换词条锁定，请先拆分为单个");
+            return fail(sp, resultMessage("split_stack"));
         }
         List<AffixEntry> next = new ArrayList<>(comp.entries());
         next.set(entryIndex, target.withLocked(nextLock));
         AffixComponent.set(stack, comp.withEntries(next));
         syncInventory(sp);
-        return ok(sp, nextLock ? "已锁定该词条" : "已解锁该词条", false);
+        return ok(sp, nextLock ? resultMessage("lock.locked") : resultMessage("lock.unlocked"), false);
     }
 
     private static void blockAllWuxing(Set<String> blockedMechanics) {
@@ -358,16 +358,16 @@ public final class AffixRoller {
     public static OpResult refineAffix(ServerPlayer sp, int invSlot, int entryIndex) {
         ItemStack stack = getEligibleStack(sp, invSlot);
         if (stack == null) {
-            return fail(sp, "请先选择一枚筹码或一张效果牌");
+            return fail(sp, Component.translatable("gui.dice_game.workshop.forge.select"));
         }
         AffixComponent comp = AffixComponent.of(stack);
         if (entryIndex < 0 || entryIndex >= comp.entries().size()) {
-            return fail(sp, "请先选择要精炼的词条");
+            return fail(sp, Component.translatable("gui.dice_game.workshop.refine.choose"));
         }
         AffixEntry target = comp.entries().get(entryIndex);
         AffixTier nextTier = target.tier().next();
         if (nextTier == null) {
-            return fail(sp, "该词条已达最高金色品质");
+            return fail(sp, resultMessage("refine.max"));
         }
         int coins = refineCoins(target.tier());
         int dustNeed = refineDust(target.tier());
@@ -376,11 +376,11 @@ public final class AffixRoller {
         }
         Item dustItem = AffixMaterial.MOONLIGHT_DUST.item();
         if (countItem(sp, dustItem) < dustNeed) {
-            return fail(sp, "月光之尘不足（需要 " + dustNeed + " 个）");
+            return fail(sp, resultMessage("material_required", AffixMaterial.MOONLIGHT_DUST.displayName(), dustNeed));
         }
 
         if (stack.getCount() != 1) {
-            return fail(sp, "异常堆叠物品无法精炼词条，请先拆分为单个");
+            return fail(sp, resultMessage("split_stack"));
         }
         if (!Coins.pay(sp, coins)) {
             return fail(sp, insufficientCoinsMsg(sp, coins));
@@ -393,9 +393,7 @@ public final class AffixRoller {
         AffixComponent.set(stack, comp.withEntries(next));
         syncInventory(sp);
 
-        AffixDef def = AffixRegistry.byId(upgraded.affixId());
-        String desc = def != null ? def.formatText(upgraded.tier(), upgraded.roll()) : upgraded.affixId();
-        return ok(sp, "精炼成功！词条晋升为 [" + nextTier.label() + "] " + desc, true);
+        return ok(sp, resultMessage("refine.success", tierName(nextTier), affixDescription(upgraded)), true);
     }
 
     /**
@@ -404,28 +402,28 @@ public final class AffixRoller {
     public static OpResult unlockSlot(ServerPlayer sp, int invSlot) {
         ItemStack stack = getEligibleStack(sp, invSlot);
         if (stack == null) {
-            return fail(sp, "请先选择一枚筹码或一张效果牌");
+            return fail(sp, Component.translatable("gui.dice_game.workshop.forge.select"));
         }
         AffixComponent comp = AffixComponent.of(stack);
         if (!comp.canUnlockSlot()) {
-            return fail(sp, "词条槽已达上限（" + AffixComponent.HARD_MAX_SLOTS + " 槽）");
+            return fail(sp, resultMessage("slot.limit", AffixComponent.HARD_MAX_SLOTS));
         }
         int curMax = comp.maxSlots();
         int coins = unlockCoins(curMax);
         int shadowsNeed = unlockShadows(curMax);
         if (coins <= 0 || shadowsNeed <= 0) {
-            return fail(sp, "当前槽位不可继续扩展");
+            return fail(sp, resultMessage("slot.unavailable"));
         }
         if (!Coins.canPay(sp, coins)) {
             return fail(sp, insufficientCoinsMsg(sp, coins));
         }
         Item shadowItem = AffixMaterial.SHADOW_CORE.item();
         if (countItem(sp, shadowItem) < shadowsNeed) {
-            return fail(sp, "阴影之核不足（需要 " + shadowsNeed + " 个）");
+            return fail(sp, resultMessage("material_required", AffixMaterial.SHADOW_CORE.displayName(), shadowsNeed));
         }
 
         if (stack.getCount() != 1) {
-            return fail(sp, "异常堆叠物品无法开启词条槽，请先拆分为单个");
+            return fail(sp, resultMessage("split_stack"));
         }
         if (!Coins.pay(sp, coins)) {
             return fail(sp, insufficientCoinsMsg(sp, coins));
@@ -434,7 +432,7 @@ public final class AffixRoller {
 
         AffixComponent.set(stack, comp.withMaxSlots(curMax + 1));
         syncInventory(sp);
-        return ok(sp, "开槽成功！词条槽位扩展至 " + (curMax + 1) + " 槽", true);
+        return ok(sp, resultMessage("slot.success", curMax + 1), true);
     }
 
     // ------------------------------------------------------------------
@@ -603,18 +601,31 @@ public final class AffixRoller {
         sp.containerMenu.broadcastChanges();
     }
 
-    private static String insufficientCoinsMsg(ServerPlayer sp, int cost) {
-        if (Coins.isQueen(sp)) {
-            return "已达负债上限（" + Coins.QUEEN_FLOOR + " 金币），无法支付 " + cost + " 金币";
-        }
-        return "金币不足（需要 " + cost + " 金币）";
+    static Component resultMessage(String key, Object... args) {
+        return Component.translatable("gui.dice_game.workshop.result." + key, args);
     }
 
-    private static OpResult ok(ServerPlayer sp, String msg, boolean highlight) {
+    private static Component tierName(AffixTier tier) {
+        return Component.translatable("gui.dice_game.workshop.tier." + tier.name().toLowerCase(Locale.ROOT));
+    }
+
+    private static Component affixDescription(AffixEntry entry) {
+        AffixDef def = AffixRegistry.byId(entry.affixId());
+        return def != null ? def.formatComponent(entry.tier(), entry.roll()) : Component.literal(entry.affixId());
+    }
+
+    static Component insufficientCoinsMsg(ServerPlayer sp, int cost) {
+        if (Coins.isQueen(sp)) {
+            return resultMessage("debt_limit", Coins.QUEEN_FLOOR, cost);
+        }
+        return resultMessage("coins_required", cost);
+    }
+
+    private static OpResult ok(ServerPlayer sp, Component msg, boolean highlight) {
         return new OpResult(true, msg, Coins.get(sp), highlight);
     }
 
-    private static OpResult fail(ServerPlayer sp, String msg) {
+    static OpResult fail(ServerPlayer sp, Component msg) {
         return new OpResult(false, msg, Coins.get(sp), false);
     }
 }

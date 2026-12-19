@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import javax.annotation.Nullable;
 
@@ -59,7 +60,9 @@ public final class CardCraftScreen extends Screen {
     private static final int FILTER_ALL = 0;
     private static final int FILTER_BATTLE = 1;
     private static final int FILTER_EFFECT = 2;
-    private static final String[] FILTER_LABELS = {"全部配方", "战斗牌配方", "效果牌配方"};
+    private static final String[] FILTER_LABELS = {
+            "gui.dice_game.card_craft.all", "gui.dice_game.card_craft.battle", "gui.dice_game.card_craft.effect"
+    };
 
     /** 本模组暗色像素槽位与页签色板 */
     private static final int TAB_ACTIVE_BG = ScreenChromeRenderer.YELLOW_HI;
@@ -74,10 +77,15 @@ public final class CardCraftScreen extends Screen {
     private static final int HEADER_BAR_BG = 0x70000000;
 
     private static final long CRAFT_THROTTLE_NS = 180_000_000L;
+    private static final long SLOW_RESPONSE_NS = 10_000_000_000L;
     private static final long STATUS_DURATION_NS = 3_600_000_000L;
     private static final long FLASH_DURATION_NS = 680_000_000L;
     private static final double DRAG_THRESHOLD = 4.0;
 
+    private final UUID sessionId;
+    private boolean sessionValid = true;
+    private int requestId;
+    private boolean waiting;
     private int coins;
     private int activeFilterIdx = FILTER_ALL;
     private String selectedCardId = "";
@@ -96,7 +104,7 @@ public final class CardCraftScreen extends Screen {
 
     /** 制作防连点节流与服务端回包反馈 */
     private long lastCraftClickNs;
-    private String statusMessage = "";
+    private Component statusMessage = Component.empty();
     private boolean statusOk;
     private long statusStartNs;
     private long flashStartNs;
@@ -108,10 +116,15 @@ public final class CardCraftScreen extends Screen {
     @Nullable
     private List<Component> hoveredCustomTooltip;
 
-    private CardCraftScreen(int coins) {
-        super(Component.literal("卡片制作"));
-        this.coins = coins;
+    private CardCraftScreen(CardCraftOpenPayload payload) {
+        super(Component.translatable("gui.dice_game.card_craft.title"));
+        this.sessionId = payload.sessionId();
+        this.coins = payload.coins();
         ensureValidSelection();
+    }
+
+    private static String tr(String key, Object... args) {
+        return Component.translatable(key, args).getString();
     }
 
     // ==================================================================
@@ -123,12 +136,10 @@ public final class CardCraftScreen extends Screen {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        if (mc.screen instanceof CardCraftScreen screen) {
-            screen.coins = payload.coins();
-            screen.ensureValidSelection();
+        if (mc.screen instanceof CardCraftScreen screen && screen.sessionId.equals(payload.sessionId())) {
             return;
         }
-        UiTakeover.open(new CardCraftScreen(payload.coins()));
+        UiTakeover.open(new CardCraftScreen(payload));
     }
 
     public static void onServerResult(CardCraftResultPayload payload) {
@@ -142,10 +153,17 @@ public final class CardCraftScreen extends Screen {
     }
 
     private void applyResult(CardCraftResultPayload payload) {
-        this.coins = payload.newCoins();
+        // 旧界面、旧请求和重复回包都不能改变余额、等待状态或当前浏览的配方。
+        if (!waiting || !sessionId.equals(payload.sessionId()) || requestId != payload.requestId()) {
+            return;
+        }
+        waiting = false;
+        sessionValid = payload.sessionValid();
+        if (sessionValid) {
+            coins = payload.newCoins();
+        }
         long now = System.nanoTime();
-        String msg = payload.message() == null ? "" : payload.message();
-        this.statusMessage = msg.isEmpty() ? (payload.ok() ? "卡片制作成功！" : "卡片制作失败") : msg;
+        this.statusMessage = payload.message();
         this.statusOk = payload.ok();
         this.statusStartNs = now;
         this.flashStartNs = now;
@@ -156,10 +174,6 @@ public final class CardCraftScreen extends Screen {
             UiSound.play(Holder.direct(SoundEvents.PLAYER_LEVELUP), 1.35f, 0.50f);
         } else {
             UiSound.cancel();
-        }
-        if (payload.cardId() != null && !payload.cardId().isEmpty()
-                && CardCraftRecipes.byCardId(payload.cardId()) != null) {
-            this.selectedCardId = payload.cardId();
         }
     }
 
@@ -184,11 +198,11 @@ public final class CardCraftScreen extends Screen {
     }
 
     @Override
-    public void onClose() {
+    public void removed() {
+        // ESC、背包键及其他界面接管都经此处。按会话关闭，离线由 ClientNet 拦截。
+        ClientNet.closeCardCraft(sessionId);
         ShopIntro.reset();
-        if (this.minecraft != null) {
-            super.onClose();
-        }
+        super.removed();
     }
 
     // ==================================================================
@@ -320,7 +334,7 @@ public final class CardCraftScreen extends Screen {
     }
 
     private boolean canCraft(@Nullable CardCraftRecipes.Recipe recipe) {
-        if (recipe == null) {
+        if (recipe == null || !sessionValid || waiting) {
             return false;
         }
         return Coins.canPay(coins, CardCraftService.CRAFT_COIN_COST, ChipClientState.isQueen())
@@ -493,7 +507,7 @@ public final class CardCraftScreen extends Screen {
         boolean compactH = ph <= 248;
         int hdrH = compactH ? 22 : 26;
         int titleH = compactH ? 19 : 22;
-        String titleStr = "卡片制作";
+        String titleStr = getTitle().getString();
         int titleW = Math.max(82, Math.round(font.width(titleStr) * 1.15f) + 26);
 
         int contentTop = iy + hdrH + 5;
@@ -680,7 +694,7 @@ public final class CardCraftScreen extends Screen {
         g.fill(titleX, L.iy, titleX + 2, L.iy + L.titleH, ScreenChromeRenderer.INK);
         g.fill(titleX + L.titleW - 2, L.iy, titleX + L.titleW, L.iy + L.titleH, ScreenChromeRenderer.INK);
         g.fill(titleX, L.iy + L.titleH - 2, titleX + L.titleW, L.iy + L.titleH, ScreenChromeRenderer.INK);
-        ScreenChromeRenderer.drawScaledCentered(g, font, "卡片制作",
+        ScreenChromeRenderer.drawScaledCentered(g, font, getTitle().getString(),
                 titleX + L.titleW * 0.5f, L.iy + (L.titleH - 2) * 0.5f,
                 1.15f, ScreenChromeRenderer.TEXT_WHITE, true);
 
@@ -700,12 +714,14 @@ public final class CardCraftScreen extends Screen {
         // 2) 最左侧贴边竖排亮黄激活「卡片制作」页签
         ScreenChromeRenderer.drawPixelCapsule(g, L.bookmarkX, L.bookmarkY, L.bookmarkW + 2, L.bookmarkH,
                 2, 2, true, false, TAB_ACTIVE_BG, ScreenChromeRenderer.INK);
-        String[] verticalChars = {"卡", "片", "制", "作"};
-        float vScale = L.compactH ? 0.85f : 0.95f;
-        int stepY = (L.bookmarkH - 8) / 4;
-        for (int i = 0; i < verticalChars.length; i++) {
+        String bookmark = tr("gui.dice_game.card_craft.bookmark");
+        float stepY = (L.bookmarkH - 8f) / Math.max(1, bookmark.codePointCount(0, bookmark.length()));
+        float vScale = Math.min(L.compactH ? 0.85f : 0.95f, stepY / font.lineHeight);
+        for (int i = 0, offset = 0; offset < bookmark.length(); i++) {
+            int codePoint = bookmark.codePointAt(offset);
+            offset += Character.charCount(codePoint);
             float cy = L.bookmarkY + 4 + stepY * (i + 0.5f);
-            ScreenChromeRenderer.drawScaledCentered(g, font, verticalChars[i],
+            ScreenChromeRenderer.drawScaledCentered(g, font, Character.toString(codePoint),
                     L.bookmarkX + L.bookmarkW * 0.5f + 0.5f, cy, vScale, TAB_ACTIVE_FG, false);
         }
 
@@ -725,7 +741,7 @@ public final class CardCraftScreen extends Screen {
         }
 
         if (selected == null) {
-            String tip = "暂无可用卡牌配方";
+            String tip = ellipsize(tr("gui.dice_game.card_craft.no_recipes"), L.benchW - 6);
             g.drawString(font, tip, L.benchX + (L.benchW - font.width(tip)) / 2,
                     L.benchY + L.benchH / 2 - 4, ScreenChromeRenderer.TEXT_MUTED, false);
             return;
@@ -747,11 +763,12 @@ public final class CardCraftScreen extends Screen {
         boolean coinLit = Coins.isButtonLit(coins, CardCraftService.CRAFT_COIN_COST, isQueen);
         boolean coinPay = Coins.canPay(coins, CardCraftService.CRAFT_COIN_COST, isQueen);
         boolean canExec = matsReady && coinPay;
-        boolean btnLit = matsReady && coinLit && !isCraftThrottled();
+        boolean btnLit = sessionValid && !waiting && matsReady && coinLit && !isCraftThrottled();
 
         ItemStack[] matStacks = {blankStack, filterStack, coreStack};
         int[] matCounts = {blankCnt, filterCnt, coreCnt};
-        String[] matRoleNames = {"白卡", "滤镜", "物品"};
+        String[] matRoleNames = {"item.dice_game.blank_card", "gui.dice_game.card_craft.filter",
+                "gui.dice_game.card_craft.core"};
 
         // 3 材料槽汇流能量线 → 下方居中成品配方槽
         int lineCol = matsReady ? ScreenChromeRenderer.LIME : 0xFF474E66;
@@ -786,12 +803,12 @@ public final class CardCraftScreen extends Screen {
                     hoveredTooltipStack = st;
                 }
             } else {
-                ScreenChromeRenderer.drawScaledCentered(g, font, matRoleNames[i],
+                ScreenChromeRenderer.drawScaledCentered(g, font, ellipsize(tr(matRoleNames[i]), sz),
                         sx + sz * 0.5f, sy + sz * 0.5f, 0.8f, ScreenChromeRenderer.TEXT_MUTED, false);
             }
 
             // 槽下方材料名 + 持有量 x/1（足绿、缺红）
-            String rawName = st.isEmpty() ? matRoleNames[i] : st.getHoverName().getString();
+            String rawName = st.isEmpty() ? tr(matRoleNames[i]) : st.getHoverName().getString();
             float nameScale = L.compactH ? 0.72f : 0.78f;
             String shortName = ellipsize(rawName, Math.round(matMaxLabelW / nameScale));
             ScreenChromeRenderer.drawScaledCentered(g, font, shortName,
@@ -829,17 +846,23 @@ public final class CardCraftScreen extends Screen {
                     rightInfoX, L.outSlotY + (L.compactH ? 3 : 6), ScreenChromeRenderer.TEXT_GOLD, true);
             String sub;
             int subCol;
-            if (!matsReady) {
-                sub = "缺原料";
+            if (!sessionValid) {
+                sub = tr("gui.dice_game.card_craft.closed");
+                subCol = ScreenChromeRenderer.TEXT_BAD;
+            } else if (waiting) {
+                sub = tr("gui.dice_game.card_craft.wait");
+                subCol = ScreenChromeRenderer.TEXT_GOLD;
+            } else if (!matsReady) {
+                sub = tr("gui.dice_game.card_craft.need_items");
                 subCol = ScreenChromeRenderer.TEXT_BAD;
             } else if (coinLit) {
-                sub = "可制作";
+                sub = tr("gui.dice_game.card_craft.ready");
                 subCol = ScreenChromeRenderer.LIME;
             } else if (coinPay) {
-                sub = "可透支";
+                sub = tr("gui.dice_game.card_craft.credit");
                 subCol = 0xFFFFB259;
             } else {
-                sub = "缺金币";
+                sub = tr("gui.dice_game.card_craft.no_coins");
                 subCol = ScreenChromeRenderer.TEXT_BAD;
             }
             g.drawString(font, ellipsize(sub, rightSpaceW),
@@ -847,7 +870,9 @@ public final class CardCraftScreen extends Screen {
         }
 
         // 5) 紧贴成品槽下方的紧凑「制作」按钮（普通玩家超额支付时暗色但仍可点击）
-        ScreenChromeRenderer.drawButton(g, font, "制作",
+        String buttonKey = !sessionValid ? "gui.dice_game.card_craft.closed"
+                : waiting ? "gui.dice_game.card_craft.wait" : "gui.dice_game.card_craft.craft";
+        ScreenChromeRenderer.drawButton(g, font, ellipsize(tr(buttonKey), L.craftBtnW - 6),
                 L.craftBtnX, L.craftBtnY, L.craftBtnW, L.craftBtnH,
                 mouseX, mouseY, btnLit, ScreenChromeRenderer.BtnStyle.PINK);
 
@@ -855,12 +880,12 @@ public final class CardCraftScreen extends Screen {
         drawCoinCostRow(g, L, coinLit, coinPay);
 
         // 7) 底部暗色结果提示 / 缺金币或透支或缺料明细栏
-        drawStatusBar(g, L, matsReady, coinLit, coinPay, canExec, blankCnt, filterCnt, coreCnt,
+        drawStatusBar(g, L, mouseX, mouseY, matsReady, coinLit, coinPay, canExec, blankCnt, filterCnt, coreCnt,
                 blankStack, filterStack, coreStack);
     }
 
     private void drawCoinCostRow(GuiGraphics g, Layout L, boolean coinLit, boolean coinPay) {
-        String label = "需金币：";
+        String label = tr("gui.dice_game.card_craft.cost");
         int labelW = font.width(label);
         int iconSz = 11;
         String costStr = Integer.toString(CardCraftService.CRAFT_COIN_COST);
@@ -882,7 +907,8 @@ public final class CardCraftScreen extends Screen {
         g.drawString(font, costStr, x, textY, costCol, true);
     }
 
-    private void drawStatusBar(GuiGraphics g, Layout L, boolean matsReady, boolean coinLit, boolean coinPay,
+    private void drawStatusBar(GuiGraphics g, Layout L, int mouseX, int mouseY,
+                               boolean matsReady, boolean coinLit, boolean coinPay,
                                boolean canExec, int blankCnt, int filterCnt, int coreCnt,
                                ItemStack blankStack, ItemStack filterStack, ItemStack coreStack) {
         String text;
@@ -891,43 +917,47 @@ public final class CardCraftScreen extends Screen {
         int fg = ScreenChromeRenderer.TEXT_SOFT;
 
         long now = System.nanoTime();
-        boolean showServerStatus = statusStartNs != 0L
-                && statusMessage != null && !statusMessage.isEmpty()
-                && (now - statusStartNs) >= 0L
-                && (now - statusStartNs) < STATUS_DURATION_NS;
+        boolean showServerStatus = !sessionValid || (statusStartNs != 0L
+                && (now - statusStartNs) >= 0L && (now - statusStartNs) < STATUS_DURATION_NS);
 
-        if (showServerStatus) {
-            text = statusMessage;
+        if (waiting) {
+            text = tr(now - lastCraftClickNs >= SLOW_RESPONSE_NS
+                    ? "gui.dice_game.card_craft.slow" : "gui.dice_game.card_craft.waiting");
+            border = ScreenChromeRenderer.TEXT_GOLD;
+            fg = ScreenChromeRenderer.TEXT_GOLD;
+        } else if (showServerStatus) {
+            text = statusMessage.getString();
             bg = statusOk ? 0xE6183018 : 0xE63B141C;
             border = statusOk ? ScreenChromeRenderer.LIME : ScreenChromeRenderer.TEXT_BAD;
             fg = statusOk ? 0xFFD9FFB3 : 0xFFFFBFC6;
         } else if (!coinPay) {
-            text = "金币不足（需要 " + CardCraftService.CRAFT_COIN_COST + " 金币）";
+            text = ChipClientState.isQueen() ? tr("gui.dice_game.card_craft.debt_limit")
+                    : tr("gui.dice_game.card_craft.need_coins", CardCraftService.CRAFT_COIN_COST);
             bg = 0xE62E141A;
             border = ScreenChromeRenderer.TEXT_BAD;
             fg = ScreenChromeRenderer.TEXT_BAD;
         } else if (canExec && !coinLit) {
-            text = "金币不足，点击将透支支付";
+            text = tr("gui.dice_game.card_craft.overdraft");
             bg = 0xE6302212;
             border = 0xFFFFB259;
             fg = 0xFFFFD08A;
         } else if (matsReady) {
-            text = "材料与金币齐备，点击制作合成 1 张";
+            text = tr("gui.dice_game.card_craft.prompt");
             bg = 0xE6162A18;
             border = ScreenChromeRenderer.LIME;
             fg = ScreenChromeRenderer.LIME;
         } else {
             List<String> missing = new ArrayList<>(3);
             if (blankCnt < 1) {
-                missing.add(blankStack.isEmpty() ? "白卡" : blankStack.getHoverName().getString());
+                missing.add(blankStack.isEmpty() ? tr("item.dice_game.blank_card") : blankStack.getHoverName().getString());
             }
             if (filterCnt < 1) {
-                missing.add(filterStack.isEmpty() ? "滤镜材料" : filterStack.getHoverName().getString());
+                missing.add(filterStack.isEmpty() ? tr("gui.dice_game.card_craft.filter") : filterStack.getHoverName().getString());
             }
             if (coreCnt < 1) {
-                missing.add(coreStack.isEmpty() ? "对应物品" : coreStack.getHoverName().getString());
+                missing.add(coreStack.isEmpty() ? tr("gui.dice_game.card_craft.core") : coreStack.getHoverName().getString());
             }
-            text = "缺少：" + String.join("、", missing);
+            text = tr("gui.dice_game.card_craft.missing", String.join(tr("gui.dice_game.card_craft.separator"), missing));
             bg = 0xE62E141A;
             border = ScreenChromeRenderer.TEXT_BAD;
             fg = ScreenChromeRenderer.TEXT_BAD;
@@ -937,6 +967,9 @@ public final class CardCraftScreen extends Screen {
         float scale = L.compactH ? 0.80f : 0.86f;
         int maxTextPx = Math.max(24, Math.round((L.statusW - 8) / scale));
         String clipped = ellipsize(text, maxTextPx);
+        if (!text.equals(clipped) && ScreenChromeRenderer.hit(mouseX, mouseY, L.statusX, L.statusY, L.statusW, L.statusH)) {
+            hoveredCustomTooltip = List.of(Component.literal(text));
+        }
         ScreenChromeRenderer.drawScaledCentered(g, font, clipped,
                 L.statusX + L.statusW * 0.5f, L.statusY + L.statusH * 0.5f, scale, fg, true);
     }
@@ -986,8 +1019,8 @@ public final class CardCraftScreen extends Screen {
             int bg = active ? ScreenChromeRenderer.PINK : (hover ? 0xFF31374A : 0xFF222634);
             int fg = active ? ScreenChromeRenderer.TEXT_WHITE : ScreenChromeRenderer.TEXT_SOFT;
             ScreenChromeRenderer.drawBox(g, fx, L.filterY, pillW, L.filterH, bg, ScreenChromeRenderer.INK, 1);
-            String lbl = FILTER_LABELS[i];
-            float fScale = font.width(lbl) <= pillW - 4 ? 0.90f : 0.78f;
+            String lbl = tr(FILTER_LABELS[i]);
+            float fScale = Math.min(0.90f, (pillW - 4f) / Math.max(1, font.width(lbl)));
             ScreenChromeRenderer.drawScaledCentered(g, font, lbl,
                     fx + pillW * 0.5f, L.filterY + L.filterH * 0.5f, fScale, fg, active);
         }
@@ -1003,7 +1036,7 @@ public final class CardCraftScreen extends Screen {
 
         g.enableScissor(L.gridX, L.gridY, L.gridX + L.gridW, L.gridY + L.gridH);
         if (recipes.isEmpty()) {
-            String empty = "该分类暂无可制作卡牌";
+            String empty = tr("gui.dice_game.card_craft.no_recipes");
             String clipped = ellipsize(empty, L.gridW - 6);
             g.drawString(font, clipped, L.gridX + (L.gridW - font.width(clipped)) / 2,
                     L.gridY + L.gridH / 2 - 4, ScreenChromeRenderer.TEXT_MUTED, false);
@@ -1072,7 +1105,8 @@ public final class CardCraftScreen extends Screen {
         int hdrX = L.rightX + 6;
         int hdrW = L.rightW - 12;
         g.fill(hdrX, L.matHdrY, hdrX + hdrW, L.matHdrY + L.matHdrH, 0xFF202434);
-        g.drawString(font, "材料", hdrX + 4, L.matHdrY + (L.matHdrH - 8) / 2, ScreenChromeRenderer.TEXT_SOFT, false);
+        g.drawString(font, tr("gui.dice_game.card_craft.materials"), hdrX + 4,
+                L.matHdrY + (L.matHdrH - 8) / 2, ScreenChromeRenderer.TEXT_SOFT, false);
 
         List<MaterialEntry> entries = buildInventoryMaterials(selected);
         int rows = (entries.size() + L.matCols - 1) / L.matCols;
@@ -1085,7 +1119,7 @@ public final class CardCraftScreen extends Screen {
 
         g.enableScissor(L.matGridX, L.matGridY, L.matGridX + L.matGridW, L.matGridY + L.matGridH);
         if (entries.isEmpty()) {
-            String empty = "背包暂无可用材料";
+            String empty = tr("gui.dice_game.card_craft.no_materials");
             String clipped = ellipsize(empty, L.matGridW - 6);
             g.drawString(font, clipped, L.matGridX + (L.matGridW - font.width(clipped)) / 2,
                     L.matGridY + L.matGridH / 2 - 4, ScreenChromeRenderer.TEXT_MUTED, false);
@@ -1162,8 +1196,11 @@ public final class CardCraftScreen extends Screen {
                 return true;
             }
             lastCraftClickNs = System.nanoTime();
+            waiting = true;
+            requestId++;
+            flashStartNs = 0L;
             UiSound.click();
-            ClientNet.sendCardCraft(selected.cardId());
+            ClientNet.sendCardCraft(sessionId, requestId, selected.cardId());
             return true;
         }
 

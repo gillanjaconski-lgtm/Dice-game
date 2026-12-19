@@ -322,9 +322,7 @@ public final class BattleRules {
      * @param playerCreative 玩家是否创造模式（由调用方判断；本类不依赖客户端，服务端也能复用）
      */
     public boolean canCounter(boolean playerCreative) {
-        if (S.noCounter) {
-            return false;
-        }
+        // 突袭是否成功出牌、守方能否反击统一以判定包为准（含服务端拒绝出牌的情况）。
         if (playerCreative) {
             return false;
         }

@@ -203,6 +203,10 @@ public final class TileProgress {
             }
         }
         TileResolver.Fork crossroad = fork;
+        // 路障截断后只记有效主线。存在岔路时由选路回调提交选中的支线。
+        if (mainExec) {
+            TileResolver.recordPath(player, hits.stream().map(TileResolver.Hit::effect).toList());
+        }
 
         for (int i = 0; i < hits.size(); i++) {
             TileResolver.Hit hit = hits.get(i);

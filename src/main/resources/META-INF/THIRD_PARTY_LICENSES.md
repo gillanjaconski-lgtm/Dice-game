@@ -112,3 +112,15 @@
 - **Twilight Forest（暮色森林）**（TeamTwilight，LGPL-2.1，https://github.com/TeamTwilight/twilightforest）：参考了死亡时取消死亡与暂存物品的机制思路。
 - **MaidUseHandCrank（女仆摇曲柄）**（sch246，MIT / CC BY-NC-SA 4.0，https://github.com/sch246/MaidUseHandCrank）：参考了将摇柄应力写入方块实体的架构思路。
 - **Create: Rail Grinding**（Juni Knytt，MIT，https://github.com/JuniKnytt/CreateRailGrinding）：参考了速度平滑衰减的曲线思路。
+
+## 四、贡献者素材（经作者授权）
+
+以下素材由作者无偿提供，并授权用于本模组及其宣传素材（含发布视频）。署名按作者指定，不附带联系方式；授权记录由项目作者留存，未随包分发。
+
+- **技能卡角色像素画**：署名 **玖诗雾（B站）**；授权用于模组本体及宣传视频；授权记录为 2026-12-12 聊天记录。
+- **触手待机与攻击动画、kongfu_fight 动画**：署名 **史莱姆坍缩（B站）**；授权用于模组本体及宣传视频；授权记录为 2026-11-20、2026-12-12 聊天记录。
+
+**Contributor Assets (Used with Permission).** The following assets were kindly provided by their authors, who permitted their use in this mod and its promotional materials (including release videos). Credit is given as requested by each author; no contact details are included. Permission records are retained by the project author and are not distributed with the mod.
+
+- **Character pixel art for skill cards**: credit **玖诗雾 (Bilibili)**; permitted for the mod and promotional videos; chat record dated 2026-12-12.
+- **Tentacle idle/attack and kongfu_fight animations**: credit **史莱姆坍缩 (Bilibili)**; permitted for the mod and promotional videos; chat records dated 2026-11-20 and 2026-12-12.

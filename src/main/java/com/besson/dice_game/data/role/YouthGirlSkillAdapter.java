@@ -26,20 +26,20 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
  * <h2>文案（{@code 用户素材文件\星光竞技场材质记录\角色卡\角色升级文案.txt:202-205}）</h2>
  * <pre>
  * 青春少女：
- * 主动：立刻乘上坐骑，坐骑持续90s。坐骑在碰到目标时会造成和速度相关的伤害。
+ * 主动：立刻乘上坐骑，坐骑持续60s。碰撞造成与速度相关的伤害，并使目标进入决斗冷却。
  * 被动：技能期间每对一个目标造成星斗伤害，立刻补充1方块值。
  * 潜能突破：开启技能期间方块值上限+6，主动技能持续期间可再次按下主动技能键，消耗5方块值进行一次冲刺。
  * </pre>
  *
  * <p><b>冷却</b>：青春少女不在例外名单（枪匠 / 老板娘 90s、清扫机器人 150s）→
- * {@code Skills.cooldownOf(17)} = <b>120s</b>。主动一放就写冷却（这样 90s 坐骑期间再按 T
+ * {@code Skills.cooldownOf(17)} 默认 <b>120s</b>。主动一放就写冷却（这样坐骑期间再按 T
  * 会走 {@code onSub} = 潜能冲刺，而不会重开主动）。</p>
  *
  * <h2>★ 三层实现（分阶段）</h2>
  *
  * <h3>主动：乘上坐骑</h3>
  * <p>{@link YouthMountEntity#spawnFor} 生成一只引用原版矿车模型的坐骑实体，玩家立即骑上。
- * 坐骑生命周期 {@value YouthMountEntity#MAX_LIFETIME} tick（90s）。移动 / 碰撞伤害全在实体里
+ * 坐骑默认生命周期 {@value YouthMountEntity#MAX_LIFETIME} tick。移动 / 碰撞伤害全在实体里
  * （见 {@code entity/YouthMountEntity} 类注释）。本层<b>阶段一</b>已实装。</p>
  *
  * <h3>被动：技能期间造成星斗伤害 → 补 1 方块值</h3>
@@ -98,15 +98,7 @@ public final class YouthGirlSkillAdapter implements RoleSkill {
 
     @Override
     public boolean onActive(ServerPlayer player) {
-        // ★ 2026-11-18 修复：坐骑还在时按 T，应走「冲刺」而不是重新召唤。
-        //   场景：坐骑持续 90s，而冲刺会减主动冷却（每次 -2s）；冲刺两次以上就把 120s 冷却
-        //   压到 90s 以内 → 坐骑期间冷却就绪 → RoleSkills.use 落到 onActive。若这里直接
-        //   return false，会被 RoleSkills 当成「尚未实装」弹错提示。所以此处转调 onSub（冲刺）。
-        //   ★ 且恒返回 true：坐骑存在说明主动已实装，冲刺失败（块值不足/未突破潜能）属于
-        //   「已实装但条件不满足」，不应让 RoleSkills 弹「尚未实装」——由本方法自行提示。
-        // ★ 2026-11-18：骑任何摩托（full 技能卡 或 lite 呼啸摩托）时按 T 都走冲刺。
-        //   ⚠️ 不能用 activeMount（呼啸摩托 lite 不写 KEY_MOUNT_UUID → activeMount=null → 会漏判、
-        //   进而往下 spawnFor 又召一只 full）。改用 getVehicle 直接看骑的坐骑。
+        // 冲刺减冷却或效果牌续时可能让主动在骑行期间就绪。无论骑的是哪种摩托，再按 T 都只尝试冲刺。
         if (player.getVehicle() instanceof YouthMountEntity) {
             // ★ 2026-11-19 用户要求：冲刺失败（未突破潜能 / 方块值不足）不再弹提示，静默失败。
             //   恒返回 true 阻止 RoleSkills 弹「尚未实装」，但不发任何 NoticePayload。
@@ -125,7 +117,7 @@ public final class YouthGirlSkillAdapter implements RoleSkill {
         // 只在「真正召唤出坐骑」这条分支加；上面「骑摩托按 T → onSub 冲刺」是副技能，不加。
         ChipEngine.dispatchSkillCast(player, null);
 
-        // 生效 → 写主动冷却（这样 90s 坐骑期间再按 T 走 onSub）。
+        // 主动冷却由角色配置决定，与本次坐骑寿命无关。
         int cd = Math.max(1, Skills.cooldownOf(ROLE_YOUTH_GIRL));
         RoleSkills.startCooldown(player, cd * 20, cd * 20);
 

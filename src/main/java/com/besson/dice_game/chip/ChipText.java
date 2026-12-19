@@ -34,6 +34,19 @@ public final class ChipText {
         return net.minecraft.locale.Language.getInstance().getOrDefault(key);
     }
 
+    /** 能力配置和筹码店共用的展示名，配置与存档仍使用原有键。 */
+    public static String systemName(ChipSystem system) {
+        return resolve(switch (system) {
+            case MARK -> "advancements.dice_game.mark.title";
+            case HEAL -> "advancements.dice_game.healing_layer.title";
+            case BOUNTY -> "advancements.dice_game.bounty_layer.title";
+            case TECH -> "advancements.dice_game.energy.title";
+            case BLOCK -> "gui.dice_game.assembly.system.block";
+            case GENERAL -> "gui.dice_game.assembly.system.general";
+            case NONE -> "gui.dice_game.assembly.system.none";
+        });
+    }
+
     /** 体系词 → 体系色（用户 m04649：文案里的「赏金」要是金黄色这类）。 */
     private static final String[][] SYSTEM_WORDS = {
             {"方块值", "3AF24C"},

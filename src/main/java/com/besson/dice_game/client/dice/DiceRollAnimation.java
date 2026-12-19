@@ -1,6 +1,8 @@
 package com.besson.dice_game.client.dice;
 
 import com.besson.dice_game.DiceGameMod;
+import com.besson.dice_game.client.BitmapFont;
+import com.besson.dice_game.dice.DiceRollPayload;
 import com.besson.dice_game.item.HeadDiceItem;
 
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -34,7 +36,7 @@ import net.neoforged.neoforge.client.model.data.ModelData;
  *   <li>0.00~0.50s：静止展示空白骰</li>
  *   <li>0.50~1.50s：自转（0.1 加速 → 0.3 匀速 → 0.6 减速）+ 上浮下落</li>
  *   <li>1.50~2.00s：停留展示结果面；1.70s 播结果音效</li>
- *   <li>2.00~3.00s：方块消失 → 骰点大图（双骰时两张并显示总和）</li>
+ *   <li>2.00~3.00s：方块消失 → 原始骰面、技能卡升级加成与最终点数</li>
  * </ol>
  */
 @EventBusSubscriber(modid = DiceGameMod.MOD_ID, value = Dist.CLIENT)
@@ -90,7 +92,7 @@ public final class DiceRollAnimation {
 
     /** 骰面数字在结果大图中的高度（相对单颗骰面尺寸） */
     private static final float FACE_NUM_RATIO = 0.74f;
-    /** 双骰总和相对单颗骰面尺寸的高度 */
+    /** 结算点数相对单颗骰面尺寸的高度 */
     private static final float SUM_NUM_RATIO = 0.50f;
     /** 骰面数字底部与总和顶部之间的间距（相对基础骰面尺寸） */
     private static final float SUM_GAP_RATIO = 0.08f;
@@ -99,6 +101,8 @@ public final class DiceRollAnimation {
     private static long start;
     private static int value;
     private static int second;
+    private static int skillBonus;
+    private static int resultTotal;
     private static ItemStack diceStack = ItemStack.EMPTY;
     private static SkullModel headModel;
     private static boolean active;
@@ -153,14 +157,27 @@ public final class DiceRollAnimation {
     }
 
     public static void begin(int v, int s, ItemStack stack) {
-        value = Math.max(1, Math.min(10, v));
-        second = Math.max(0, Math.min(10, s));
+        begin(new DiceRollPayload(v, s, stack));
+    }
+
+    public static void begin(DiceRollPayload payload) {
+        value = Math.max(1, Math.min(10, payload.value()));
+        second = Math.max(0, Math.min(10, payload.second()));
+        skillBonus = Math.max(0, payload.skillBonus());
+        resultTotal = Math.max(1, Math.min(20, payload.total()));
+        ItemStack stack = payload.diceStack();
         diceStack = (stack == null || stack.isEmpty()) ? ItemStack.EMPTY : stack.copyWithCount(1);
         start = System.nanoTime();
         active = true;
         resultSoundPlayed = false;
         resultFxSpawned = false;
         settleSent = false;
+        PARTS.clear();
+    }
+
+    public static void clear() {
+        active = false;
+        diceStack = ItemStack.EMPTY;
         PARTS.clear();
     }
 
@@ -288,7 +305,7 @@ public final class DiceRollAnimation {
         pose.popPose();
     }
 
-    /** 结果大图：单骰一张；双骰两张 + 总和 */
+    /** 上排保留每颗原始骰面，升级的 +N 只标一次。下排由服务器给出实际结算点数。 */
     private static void drawResult(GuiGraphics g, float cx, float cy, float size, boolean twin, float rt) {
         if (!resultFxSpawned) {
             resultFxSpawned = true;
@@ -305,19 +322,29 @@ public final class DiceRollAnimation {
             }
         }
 
+        float faceSize = twin ? size * TWO_SCALE : size;
+        float faceH = faceSize * FACE_NUM_RATIO;
+        float gap = twin ? size * TWO_GAP * 0.5f : 0f;
+        float faceCenter = cx;
+        if (skillBonus > 0) {
+            String bonus = Integer.toString(skillBonus);
+            float bonusH = faceH * 0.58f;
+            float pad = size * SUM_GAP_RATIO;
+            float rightW = BitmapFont.DICE_KF.width(Integer.toString(twin ? second : value), faceH);
+            float plusW = bonusH * 0.72f;
+            faceCenter -= (pad + plusW + BitmapFont.DICE_KF.width(bonus, bonusH)) / 2f;
+            float x = faceCenter + gap + rightW / 2f + pad;
+            float y = cy - faceH / 2f;
+            drawPlus(g, x + plusW * 0.42f, y + bonusH / 2f, bonusH);
+            BitmapFont.DICE_KF.draw(g, bonus, x + plusW, y, bonusH, false);
+        }
+        drawOne(g, faceCenter - gap, cy, faceSize, value);
         if (twin) {
-            float gap = size * TWO_GAP * 0.5f;
-            float s2 = size * TWO_SCALE;
-            drawOne(g, cx - gap, cy, s2, value);
-            drawOne(g, cx + gap, cy, s2, second);
-            // 总和用位图字体（可任意数值，无需为 11~20 单独出图）
-            float sumH = size * SUM_NUM_RATIO;
-            // 总和放在两颗骰面文字下方，避免 10 + 10 等宽字形与总和描边重叠。
-            float sumY = cy + s2 * FACE_NUM_RATIO / 2f + size * SUM_GAP_RATIO;
-            com.besson.dice_game.client.BitmapFont.DICE_KF.draw(g,
-                    String.valueOf(value + second), cx, sumY, sumH, true);
-        } else {
-            drawOne(g, cx, cy, size, value);
+            drawOne(g, faceCenter + gap, cy, faceSize, second);
+        }
+        if (twin || skillBonus > 0 || resultTotal != value) {
+            float sumY = cy + faceH / 2f + size * SUM_GAP_RATIO;
+            BitmapFont.DICE_KF.draw(g, Integer.toString(resultTotal), cx, sumY, size * SUM_NUM_RATIO, true);
         }
 
         long now = System.nanoTime();
@@ -339,10 +366,23 @@ public final class DiceRollAnimation {
         }
     }
 
+    /** DICE_KF 只有数字，直接传入 "+" 会被字体过滤。 */
+    private static void drawPlus(GuiGraphics g, float cx, float cy, float height) {
+        int x = Math.round(cx);
+        int y = Math.round(cy);
+        int arm = Math.max(2, Math.round(height * 0.24f));
+        int stroke = Math.max(1, Math.round(height * 0.08f));
+        int edge = Math.max(1, Math.round(height * 0.05f));
+        g.fill(x - arm - edge, y - stroke - edge, x + arm + edge, y + stroke + edge, 0xFF54260F);
+        g.fill(x - stroke - edge, y - arm - edge, x + stroke + edge, y + arm + edge, 0xFF54260F);
+        g.fill(x - arm, y - stroke, x + arm, y + stroke, 0xFFFFC23A);
+        g.fill(x - stroke, y - arm, x + stroke, y + arm, 0xFFFFC23A);
+    }
+
     /** 单颗骰面：Kenney Future 位图数字，水平/垂直居中于骰面方框 */
     private static void drawOne(GuiGraphics g, float cx, float cy, float size, int face) {
         float numH = size * FACE_NUM_RATIO;
-        com.besson.dice_game.client.BitmapFont.DICE_KF.draw(g,
+        BitmapFont.DICE_KF.draw(g,
                 String.valueOf(face), cx, cy - numH / 2f, numH, true);
     }
 }

@@ -126,6 +126,8 @@ public final class ArenaDamage {
                 && com.besson.dice_game.mobeffect.Bounty.has(target);
         var keep = target.getDeltaMovement();
         float before = target.getHealth();
+        float absorptionBefore = target.getAbsorptionAmount();
+        int cooldownBefore = target.invulnerableTime;
         boolean hurtApplied = target.hurt(dsrc, dmg);
         // 浮点残血兜底：仅在本次 hurt() 确实生效且血量实际下降后，才处理 < 0.5F 的浮点残血，
         // 避免无敌帧或第三方取消伤害事件后被无条件强杀。
@@ -208,8 +210,9 @@ public final class ArenaDamage {
         if (applied > 0 && source instanceof net.minecraft.server.level.ServerPlayer tentacleHit) {
             com.besson.dice_game.data.role.TentacleSkillAdapter.onStarlightDamage(tentacleHit, target);
         }
-        DiceGameMod.LOGGER.info("[星斗伤害] {}（{} -> {}，实际 {}）",
-                dmg, before, target.getHealth(), applied);
+        DiceGameMod.LOGGER.info("[星斗伤害] 目标={} 传入={} 受击冷却={} 生效={} 生命={}→{} 黄心={}→{} 实际={}",
+                target.getId(), dmg, cooldownBefore, hurtApplied, before, target.getHealth(),
+                absorptionBefore, target.getAbsorptionAmount(), applied);
         return applied;
     }
 }

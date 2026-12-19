@@ -129,8 +129,6 @@ public final class BattleState {
      * <p>锦鲤这类「最终伤害 ×(1−x)」走这里，不参与上面的 Σ百分比。</p>
      */
     public double damageMultiplier = 1.0D;
-    /** 暗影突袭：本场无法被反击 */
-    public boolean noCounter;
 
     // ---- 守方抉择 ----
     /** 守方抉择：true=防御 false=闪避 */

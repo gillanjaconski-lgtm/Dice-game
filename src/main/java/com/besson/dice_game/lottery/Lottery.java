@@ -1,10 +1,10 @@
 package com.besson.dice_game.lottery;
 
-import com.besson.dice_game.DiceGameMod;
 import com.besson.dice_game.config.Economy;
 import com.besson.dice_game.data.Coins;
 import com.besson.dice_game.net.LotteryOpenPayload;
 import com.besson.dice_game.net.NoticePayload;
+import com.besson.dice_game.shop.TradeAccess;
 import com.besson.dice_game.util.Sessions;
 
 import java.util.UUID;
@@ -16,10 +16,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /**
  * 抽奖格（原「保障点」，§126 起；§128 改为独立界面）。
  *
- * <p>界面只有一个标题、余额、倒计时和三个按钮：买 1 张 / 买 10 张 / 离去。
- * 付完钱拿到<b>卡包</b> / <b>厚卡包</b>（内容购买时已滚定，见 {@link Packs}）。</p>
+ * <p>单抽、十连都逐张发牌，保留 5% 技能卡 + 40 抽大保底 + 每玩家一次性首 10 抽保底与首张自选卡。</p>
  *
- * <p>隐藏机制「贷款」：金币不足但<b>不是负数</b>时照样可以买，买完余额变负；
+ * <p>隐藏机制「贷款」：奖金不足但<b>不是负数</b>时照样可以买，买完余额变负；
  * 余额已经是负数时禁止购买（{@link Coins#canBuy}）。</p>
  */
 public final class Lottery {
@@ -49,9 +48,14 @@ public final class Lottery {
 
     /** 打开抽奖界面 */
     public static void open(ServerPlayer player) {
+        if (!TradeAccess.allowed(player)) return;
         long now = player.level().getGameTime();
         OPEN.sweep(now);
         OPEN.put(player.getUUID(), now + SESSION_TICKS);
+        sync(player);
+    }
+
+    private static void sync(ServerPlayer player) {
         PacketDistributor.sendToPlayer(player,
                 new LotteryOpenPayload(Coins.get(player), priceOne(), priceTen()));
     }
@@ -63,6 +67,7 @@ public final class Lottery {
 
     /** 真正扣钱 + 发卡包 */
     public static boolean buy(ServerPlayer player, int count) {
+        if (!TradeAccess.allowed(player)) return false;
         long now = player.level().getGameTime();
         if (OPEN.live(player.getUUID(), now) == null) {
             return false;
@@ -87,9 +92,7 @@ public final class Lottery {
         PacketDistributor.sendToPlayer(player, NoticePayload.key(
                 "text.dice_game.lottery.buy", 0xFFD58CFF,
                 want, price, Coins.get(player)));
-        // 买完刷新余额再下发一次
-        PacketDistributor.sendToPlayer(player,
-                new LotteryOpenPayload(Coins.get(player), priceOne(), priceTen()));
+        sync(player);
         return true;
     }
 }

@@ -277,7 +277,7 @@ public final class RoleSkills {
      *   <li>role_09 暗影猎手（副技能就绪黄圆满圆）：{@code ShadowHunterSkillAdapter.subReadyDurForHud} ✓</li>
      *   <li>role_12 占卜少女（命定结局 90s）：{@code DiceGameMod.DESTINED_ENDING} ✓</li>
      *   <li>role_15 清扫机器人（50s 移速/护甲/骰点）：读 {@code dice_game_sweeper_active_until} ✓</li>
-     *   <li>role_17 青春少女（坐骑 90s）：读所骑 {@link YouthMountEntity} 的 {@code tickCount} ✓</li>
+     *   <li>role_17 青春少女（技能摩托默认 60s）：读 {@link YouthMountEntity} 的实际寿命，含效果牌续时 ✓</li>
      *   <li>role_14 女王（临时方块筹码）：读 {@code QueenTempChip.KEY_UNTIL} ✓</li>
      *   <li>role_22 小狐狸（追击 90s）：读 {@code ChaseBuff.remainingTicks} ✓</li>
      * </ul>

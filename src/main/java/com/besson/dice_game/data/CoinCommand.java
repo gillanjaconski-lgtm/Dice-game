@@ -15,7 +15,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
- * 金币管理指令（OP 2 级）：
+ * 奖金管理指令（OP 2 级）：
  * {@code /dicecoins}、{@code /dicecoins set [targets] <n>}、{@code /dicecoins add [targets] <n>}。
  */
 @EventBusSubscriber(modid = DiceGameMod.MOD_ID)
@@ -30,7 +30,7 @@ public final class CoinCommand {
                 .requires(src -> src.hasPermission(2))
                 .executes(ctx -> {
                     int v = Coins.get(ctx.getSource().getPlayerOrException());
-                    ctx.getSource().sendSuccess(() -> Component.literal("金币: " + v), false);
+                    ctx.getSource().sendSuccess(() -> Component.literal("奖金: " + v), false);
                     return 1;
                 })
                 .then(Commands.literal("add")
@@ -57,7 +57,7 @@ public final class CoinCommand {
         ServerPlayer p = src.getPlayerOrException();
         Coins.add(p, n);
         int v = Coins.get(p);
-        src.sendSuccess(() -> Component.literal("金币: " + v), false);
+        src.sendSuccess(() -> Component.literal("奖金: " + v), false);
         return 1;
     }
 
@@ -69,10 +69,10 @@ public final class CoinCommand {
             ServerPlayer single = targets.iterator().next();
             int v = Coins.get(single);
             src.sendSuccess(() -> Component.literal(
-                    "已为 " + single.getName().getString() + " 调整金币 " + formatDelta(n) + "（当前: " + v + "）"), true);
+                    "已为 " + single.getName().getString() + " 调整奖金 " + formatDelta(n) + "（当前: " + v + "）"), true);
         } else {
             src.sendSuccess(() -> Component.literal(
-                    "已为 " + targets.size() + " 名玩家调整金币 " + formatDelta(n)), true);
+                    "已为 " + targets.size() + " 名玩家调整奖金 " + formatDelta(n)), true);
         }
         return targets.size();
     }
@@ -81,7 +81,7 @@ public final class CoinCommand {
         ServerPlayer p = src.getPlayerOrException();
         Coins.set(p, n);
         int v = Coins.get(p);
-        src.sendSuccess(() -> Component.literal("金币: " + v), false);
+        src.sendSuccess(() -> Component.literal("奖金: " + v), false);
         return 1;
     }
 
@@ -93,10 +93,10 @@ public final class CoinCommand {
             ServerPlayer single = targets.iterator().next();
             int v = Coins.get(single);
             src.sendSuccess(() -> Component.literal(
-                    "已将 " + single.getName().getString() + " 的金币设为 " + v), true);
+                    "已将 " + single.getName().getString() + " 的奖金设为 " + v), true);
         } else {
             src.sendSuccess(() -> Component.literal(
-                    "已将 " + targets.size() + " 名玩家的金币设为 " + n), true);
+                    "已将 " + targets.size() + " 名玩家的奖金设为 " + n), true);
         }
         return targets.size();
     }
